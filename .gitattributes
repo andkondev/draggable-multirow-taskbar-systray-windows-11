@@ -1,0 +1,2 @@
+# Keep the tested Windhawk source byte-identical on Windows checkouts.
+/mods/andkon-multirow-taskbar.wh.cpp text eol=lf

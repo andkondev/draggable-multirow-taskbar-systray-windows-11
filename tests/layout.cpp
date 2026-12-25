@@ -121,6 +121,25 @@ static void monitors() {
 }
 
 static void drags() {
+    // While growing to two rows, the old one-row surface can't hold
+    // the centered clock. The same applies to two -> four, but the
+    // exact bottom of a centered three-row clock fits in two rows.
+    CHECK(!CenteredTrayFits(48, 96, 48));
+    CHECK(!CenteredTrayFits(96, 192, 48));
+    CHECK(CenteredTrayFits(96, 144, 48));
+    CHECK(CenteredTrayFits(95.75, 144, 48));
+    CHECK(!CenteredTrayFits(95.0, 144, 48));
+    for (int units : {32, 40, 48, 52, 64}) {
+        for (int rows = 1; rows <= 10; ++rows) {
+            double frame = rows * units;
+            CHECK(CenteredTrayFits(frame, frame, units));
+            for (int visible = 1; visible <= rows; ++visible) {
+                CHECK(CenteredTrayFits(visible * units, frame, units) ==
+                      (visible * 2 >= rows + 1));
+            }
+        }
+    }
+
     CHECK(RowsAtDrag(2, 29, 60, 1, 4) == 2);
     CHECK(RowsAtDrag(2, 30, 60, 1, 4) == 3);
     CHECK(RowsAtDrag(2, -30, 60, 1, 4) == 1);

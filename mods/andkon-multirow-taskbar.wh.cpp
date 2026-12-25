@@ -181,6 +181,13 @@ int ShrinkStep(int current, int requested) {
     return std::max(current - 1, requested);
 }
 
+// A centered one-row tray control extends half a row below the
+// middle of the target frame. XAML can still be clipping to the
+// previous surface, even when Explorer has already moved the bar.
+bool CenteredTrayFits(double available, double frame, double row) {
+    return available + 0.5 >= (frame + row) / 2;
+}
+
 // Compute both edges from the same monitor origin. Do not assume that
 // the primary display is leftmost, topmost or at the same scale.
 struct Bounds { int left, top, right, bottom; };
@@ -208,6 +215,7 @@ bool VisibleEdge(const Bounds& bar, const Bounds& monitor, int grip,
 #include <combaseapi.h>
 #include <ocidl.h>
 #include <shellapi.h>
+#include <dwmapi.h>
 #include <windowsx.h>
 #include <xamlom.h>
 #include <windows.ui.xaml.hosting.desktopwindowxamlsource.h>
@@ -262,6 +270,7 @@ struct {
     std::atomic<bool> showAllTrayIcons;
     std::atomic<bool> classicButtons;
     std::atomic<bool> classicSearch;
+    std::atomic<bool> fitSearch;
     std::atomic<bool> smoothLaunch;
     // Notification area at more than one row: icons fill the rows (true) or
     // stay on one line, and the icons and clock are one row tall (false) or
@@ -515,6 +524,7 @@ void LoadSettings() {
     g_settings.smoothLaunch = Wh_GetIntSetting(L"SmoothLaunch") != 0;
     g_settings.classicButtons = Wh_GetIntSetting(L"ClassicButtons") != 0;
     g_settings.classicSearch = Wh_GetIntSetting(L"ClassicSearch") != 0;
+    g_settings.fitSearch = Wh_GetIntSetting(L"FitSearch") != 0;
     g_settings.showAllTrayIcons = Wh_GetIntSetting(L"ShowAllTrayIcons") != 0;
     g_settings.trayWrap =
         wcscmp(WindhawkUtils::StringSetting::make(L"TrayIconLayout"),
@@ -2015,21 +2025,16 @@ using Border = wuxc::Border;
 using Text = wuxc::TextBlock;
 using Tree = wuxm::VisualTreeHelper;
 
-// A presence flag on the matching taskbar. Without it SearchHost leaves
-// its own backdrop intact, including when Explorer's template is unknown.
-constexpr WCHAR kPainted[] = L"Andkon.Multirow.SearchColumn.v2";
-std::atomic<UINT_PTR> generation{0};
-
 struct Face {
-    HWND bar{};
-    HANDLE token{};
     wux::ElementTheme theme{};
     winrt::weak_ref<Element> launcher;
     winrt::weak_ref<Border> background;
     winrt::weak_ref<Text> prompt;
     wuxm::Animation::Storyboard style{nullptr};
     winrt::weak_ref<wuxc::Grid> surface;
-    wuxm::Brush paint{nullptr};
+    wuxm::LinearGradientBrush paint{nullptr};
+    winrt::Windows::UI::ViewManagement::UISettings palette;
+    winrt::Windows::UI::Color fill{};
     wf::IInspectable savedFill{nullptr};
     wf::IInspectable savedMargin{nullptr};
     wux::Thickness inset{};
@@ -2039,9 +2044,37 @@ struct Face {
     ULONGLONG windowStart = 0;
     int retries = 0;
 
+    // The native editor stays light on a light taskbar. On a dark
+    // taskbar it follows the app palette. The launcher brush can be
+    // transparent while typing, or a white tint in either app mode.
+    winrt::Windows::UI::Color Background() const {
+        if (theme == wux::ElementTheme::Light) return {255, 255, 255, 255};
+        auto c = palette.GetColorValue(
+            winrt::Windows::UI::ViewManagement::UIColorType::Background);
+        if (!c.R && !c.G && !c.B) {
+            // Match the native dark Search editor.
+            c.R = c.G = c.B = 30;
+        }
+        c.A = 255;
+        return c;
+    }
+
+    void RefreshPaint() noexcept {
+        if (!paint) return;
+        try {
+            auto color = Background();
+            if (color == fill) return;
+            auto stops = paint.GradientStops();
+            if (stops.Size() != 4) return;
+            stops.GetAt(1).Color(color);
+            stops.GetAt(2).Color(color);
+            fill = color;
+        } catch (...) {
+            // A transient palette failure can be retried on the next pass.
+        }
+    }
+
     ~Face() {
-        if (bar && token && GetProp(bar, kPainted) == token)
-            RemoveProp(bar, kPainted);
         try {
             auto g = surface.get();
             auto prop = wuxc::Panel::BackgroundProperty();
@@ -2105,6 +2138,7 @@ bool Use(RowLayout& layout, Element const& e) try {
     if (auto f = layout.face; f && f->launcher.get() == e &&
         f->background.get() == border && f->prompt.get() == label &&
         f->theme == panel.ActualTheme()) {
+        f->RefreshPaint();
         const auto now = GetTickCount64();
         // Search restores its template values on each dismissal. Only
         // restart for the original resting shape or the default prompt.
@@ -2188,7 +2222,7 @@ bool Use(RowLayout& layout, Element const& e) try {
         const double right = left + panel.ActualWidth() / width;
         if (!IsBinding(f->savedFill) && left >= 0 && left <= 0.05 &&
             right >= 0.95 && right <= 1) {
-            auto color = brush.Color();
+            auto color = f->fill = f->Background();
             auto clear = color;
             clear.A = 0;
             wuxm::LinearGradientBrush background;
@@ -2204,15 +2238,6 @@ bool Use(RowLayout& layout, Element const& e) try {
             f->surface = winrt::make_weak(grid);
             f->paint = background;
             grid.Background(background);
-            if (auto root = e.XamlRoot()) {
-                auto island = Taskbars::FindIsland(root.Content());
-                auto bar = island ? GetAncestor(island, GA_ROOT) : nullptr;
-                if (bar && Taskbars::Ready(bar)) {
-                    f->bar = bar;
-                    f->token = reinterpret_cast<HANDLE>(++generation);
-                    SetProp(bar, kPainted, f->token);
-                }
-            }
         }
     }
     layout.face = f;
@@ -2677,6 +2702,19 @@ void TrackSingle(TrackedElement& entry, Element const& repeater) {
 }
 } // namespace AppMotion
 
+// Only a compact Search that was already open when dragging up should
+// delay expansion. A second taskbar can expand immediately.
+std::atomic<HWND> g_compactSearchBar{};
+
+bool KeepCompact(InstanceHandle list) {
+    if (HWND bar = g_compactSearchBar) {
+        for (auto const& [_, frame] : Taskbars::frames) {
+            if (frame.list == list && !frame.retireAt && frame.window == bar) return true;
+        }
+    }
+    return false;
+}
+
 void ArrangeRows(TrackedElement& entry) {
     auto& layout = *entry.layout;
     if (!layout.verified) {
@@ -3011,7 +3049,8 @@ void ArrangeRows(TrackedElement& entry) {
     // so the list gets the extra rows on top of its one row width.
     // Let Windows prepare its one-row widths while the second row still
     // exists. The final height change then needs little or no remeasurement.
-    const double wantedRight = packing.RightMargin(firstRowExtra, pendingRows == 1);
+    const double wantedRight = packing.RightMargin(
+        firstRowExtra, pendingRows == 1 || KeepCompact(entry.handle));
     wux::Thickness margin = repeater.Margin();
     // A wider list lets Windows widen some buttons, and then one of them may
     // no longer fit its row, which asks for a narrower list again. Seen with
@@ -3203,7 +3242,8 @@ struct TrayLayout {
         return nullptr;
     }
 
-    void SetTraySlot(wux::FrameworkElement const& element, double height) {
+    void SetTraySlot(wux::FrameworkElement const& element, double height,
+                     wux::VerticalAlignment alignment) {
         if (!FindTraySlot(element)) {
             auto savedHeight =
                 element.ReadLocalValue(wux::FrameworkElement::HeightProperty());
@@ -3223,8 +3263,8 @@ struct TrayLayout {
         if (element.Height() != height) {
             element.Height(height);
         }
-        if (element.VerticalAlignment() != wux::VerticalAlignment::Center) {
-            element.VerticalAlignment(wux::VerticalAlignment::Center);
+        if (element.VerticalAlignment() != alignment) {
+            element.VerticalAlignment(alignment);
         }
         g_selfSetting = false;
     }
@@ -3973,6 +4013,18 @@ struct TrayLayout {
             stacked = StackSeparateTrayButtons(itemsRow);
         }
         UpdateStackKeys(iconList, itemsRow, stacked);
+        // Move the clock up with Start before the last shrink. On growth,
+        // keep it there until the entire centered button will fit. Leave
+        // the notification icon grid and Show Desktop alone.
+        auto alignment = wux::VerticalAlignment::Center;
+        if (wrap && !stacked && oneRow) {
+            auto root = iconList.XamlRoot();
+            if (g_pendingHeightRows == 1 ||
+                (root && !RowGeometry::CenteredTrayFits(
+                    root.Size().Height, TargetFrameHeight(), rowHeight))) {
+                alignment = wux::VerticalAlignment::Top;
+            }
+        }
         int count = wuxm::VisualTreeHelper::GetChildrenCount(itemsRow);
         for (int i = 0; i < count; i++) {
             auto child = wuxm::VisualTreeHelper::GetChild(itemsRow, i)
@@ -3983,7 +4035,7 @@ struct TrayLayout {
             bool keep = child.Name() == L"ShowDesktopStack" ||
                         (wrap && child == iconList);
             if (!keep && (oneRow || (stacked && FindStackedButton(child)))) {
-                SetTraySlot(child, rowHeight);
+                SetTraySlot(child, rowHeight, alignment);
             } else {
                 ClearTraySlot(child);
             }
@@ -5820,6 +5872,11 @@ struct GripState {
     bool atBottom = true;
     bool dragging = false;
     bool timerFilter = false;
+    bool tracking = false;
+    HWND compact = nullptr;
+    DWORD compactPid = 0;
+    LONG panelTop = 0, lastEdge = 0;
+    int attempts = 0;
     int shrinkPending = 0;
     int shrinkStage = 0;
     HWND fill = nullptr;
@@ -5837,6 +5894,91 @@ bool IsShellBar(HWND hwnd) {
            GetClassName(hwnd, name, ARRAYSIZE(name)) &&
            (!_wcsicmp(name, L"Shell_TrayWnd") ||
             !_wcsicmp(name, L"Shell_SecondaryTrayWnd"));
+}
+
+// Switching from the icon to the wide launcher clears an open query,
+// leaving a cloaked SearchHost with keyboard focus. Postpone the width
+// change until that opening is over. Never access text or change focus.
+bool VisibleCompact(HWND panel, HWND bar, RECT& popup, RECT& bounds) {
+    DWORD cloaked = 0;
+    MONITORINFO mi{sizeof(mi)};
+    auto monitor = MonitorFromWindow(bar, MONITOR_DEFAULTTONULL);
+    return monitor && panel == GetForegroundWindow() && IsWindowVisible(panel) &&
+           MonitorFromWindow(panel, MONITOR_DEFAULTTONULL) == monitor &&
+           GetMonitorInfo(monitor, &mi) && GetWindowRect(bar, &bounds) &&
+           std::abs(bounds.bottom - mi.rcMonitor.bottom) <= 2 &&
+           GetWindowRect(panel, &popup) && popup.top >= mi.rcMonitor.top &&
+           popup.bottom < mi.rcMonitor.bottom &&
+           SUCCEEDED(DwmGetWindowAttribute(panel, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) &&
+           !cloaked;
+}
+
+void HoldCompact(GripState& state) {
+    HWND panel = GetForegroundWindow();
+    WCHAR name[48]{};
+    RECT popup{}, bounds{};
+    if (!state.tracking || g_compactSearchBar || !panel ||
+        !GetClassNameW(panel, name, ARRAYSIZE(name)) ||
+        _wcsicmp(name, L"Windows.UI.Core.CoreWindow") ||
+        !VisibleCompact(panel, state.owner, popup, bounds) ||
+        std::abs(popup.bottom - bounds.top) > 2 || !g_settings.fitSearch) return;
+    DWORD mode = 0, bytes = sizeof(mode);
+    if (RegGetValueW(HKEY_CURRENT_USER,
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+            L"SearchboxTaskbarMode", RRF_RT_REG_DWORD, nullptr, &mode, &bytes) ||
+        mode != 2) return;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(panel, &pid);
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return;
+    WCHAR path[MAX_PATH]{};
+    DWORD size = ARRAYSIZE(path);
+    BOOL ok = QueryFullProcessImageNameW(process, 0, path, &size);
+    CloseHandle(process);
+    const auto* base = ok ? wcsrchr(path, L'\\') : nullptr;
+    HWND empty = nullptr;
+    if (!base || _wcsicmp(base + 1, L"SearchHost.exe") ||
+        !g_compactSearchBar.compare_exchange_strong(empty, state.owner)) return;
+    state.compact = panel;
+    state.compactPid = pid;
+    state.panelTop = popup.top;
+    state.lastEdge = bounds.top;
+    state.attempts = 0;
+}
+
+void ReleaseCompact(GripState& state) {
+    if (std::exchange(state.compact, nullptr)) g_compactSearchBar = nullptr;
+}
+
+// Give Search time to shrink its results as the new rows arrive.
+// The existing grip timer checks the actual height, including reversals.
+bool CheckCompact(GripState& state, int growTo = 0) {
+    HWND panel = state.compact;
+    RECT popup{}, bounds{};
+    DWORD pid = 0;
+    if (g_settings.fitSearch && g_settings.multirowLayout &&
+        GetWindowThreadProcessId(panel, &pid) && pid == state.compactPid &&
+        VisibleCompact(panel, state.owner, popup, bounds) &&
+        popup.top == state.panelTop) {
+        // A timer tick can precede the shell resize, even after button
+        // release. Leave room for both the current and committed heights.
+        int rows = growTo ? growTo : g_effectiveRows.load();
+        UINT dpi = GetDpiForWindow(state.owner);
+        int rowPx = MulDiv(g_settings.rowHeight, dpi ? dpi : 96, 96);
+        LONG edge = std::min<LONG>(bounds.top, bounds.bottom - rows * rowPx);
+        // An asynchronous request can be accepted and then ignored.
+        // Verify actual bounds even after success. Let the normal layout
+        // take over if the panel resists adjustment at this height.
+        if (std::exchange(state.lastEdge, edge) != edge) state.attempts = 0;
+        if (std::abs(popup.bottom - edge) <= 2) return true;
+        if (edge - popup.top >= MulDiv(220, GetDpiForWindow(panel), 96) &&
+            ++state.attempts <= 3 && SetWindowPos(panel, nullptr, 0, 0,
+            popup.right - popup.left, edge - popup.top,
+            SWP_ASYNCWINDOWPOS | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER |
+            SWP_NOOWNERZORDER)) return true;
+    }
+    ReleaseCompact(state);
+    return false;
 }
 
 bool GetVisibleEdge(HWND bar, RECT& edge, bool& bottom) {
@@ -6134,7 +6276,7 @@ LRESULT CALLBACK GripWndProc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         state->owner = GetWindow(hwnd, GW_OWNER);
         SetWindowLongPtr(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(state));
         if (!g_settings.edgeResizeEnabled) return 0;
-        SetTimer(hwnd, kGripTimer, 250, nullptr);
+        state->tracking = SetTimer(hwnd, kGripTimer, 250, nullptr) != 0;
         state->fill = CreateWindowEx(
             WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT |
                 WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
@@ -6150,6 +6292,10 @@ LRESULT CALLBACK GripWndProc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
 
     switch (message) {
         case WM_TIMER:
+            if (w == kGripTimer && state->compact && !CheckCompact(*state)) {
+                ApplyRowsEverywhere();
+                return 0;
+            }
             if (w == kFillTimer) {
                 CheckResizeFill(hwnd, *state);
                 return 0;
@@ -6255,6 +6401,13 @@ LRESULT CALLBACK GripWndProc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 if (rows < g_effectiveRows && g_settings.multirowLayout) {
                     QueueShrink(hwnd, *state, rows);
                 } else {
+                    if (g_effectiveRows == 1 && rows > 1 && state->atBottom &&
+                        g_settings.multirowLayout) HoldCompact(*state);
+                    if (state->compact && rows > g_effectiveRows) {
+                        CheckCompact(*state, rows);
+                        if (g_unloading || GetWindowLongPtr(hwnd, GWLP_USERDATA) !=
+                            reinterpret_cast<LONG_PTR>(state) || !state->dragging) return 0;
+                    }
                     HideResizeFill(hwnd, *state);
                     g_effectiveRows = rows;
                     ApplyRowsEverywhere(true);
@@ -6275,6 +6428,7 @@ LRESULT CALLBACK GripWndProc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             PostMessage(state->owner, WM_CONTEXTMENU, (WPARAM)state->owner, l);
             return 0;
         case WM_NCDESTROY:
+            ReleaseCompact(*state);
             EndTimerFilter(hwnd, *state);
             KillTimer(hwnd, kGripTimer);
             KillTimer(hwnd, kShrinkTimer);
@@ -6683,7 +6837,7 @@ using Element = wux::FrameworkElement;
 using Grid = wuxc::Grid;
 using Tree = wuxm::VisualTreeHelper;
 std::atomic<HWND> attached;
-std::atomic<bool> enabled, classic;
+std::atomic<bool> enabled;
 bool isHost = false;
 std::atomic<int> callbacks{0};
 
@@ -6730,60 +6884,19 @@ struct Margin {
     }
 };
 
-// The launcher paints the column even while the input is open. Leave
-// SearchHost's center row at its natural size, so a cached frame from a
-// taller layout can't draw a tall white rectangle over the desktop. Remove
-// only the redundant rounded backdrop. Keep the native editor, caret and focus.
-struct SearchOutline {
-    using Border = wuxc::Border;
-    winrt::weak_ref<Border> target;
-    wf::IInspectable saved{nullptr};
-    double original = 1;
-    bool hidden = false;
-
-    void Restore() noexcept {
-        try {
-            auto b = target.get();
-            if (hidden && b && b.Opacity() == 0)
-                PutBackLocalValue(b, wux::UIElement::OpacityProperty(), saved);
-        } catch (...) {}
-        saved = nullptr;
-        hidden = false;
-    }
-
-    void Hide(int& changes) {
-        auto b = target.get();
-        if (!b || b.Visibility() != wux::Visibility::Visible || b.ActualWidth() < 160) {
-            Restore();
-            return;
-        }
-        double opacity = b.Opacity();
-        if (opacity == 0 || (hidden && opacity != original) || changes >= 4)
-            return;
-        auto value = b.ReadLocalValue(wux::UIElement::OpacityProperty());
-        if (IsBinding(value)) return;
-        saved = value;
-        original = opacity;
-        ++changes;
-        b.Opacity(0);
-        hidden = true;
-    }
-};
-
+// Preserve the native editor backdrop. It remains readable even if
+// the taskbar has not yet painted the column during a live update.
 struct Page {
     winrt::weak_ref<Grid> grid;
     winrt::weak_ref<Element> spacer, box;
     wux::FrameworkElement::LayoutUpdated_revoker layout;
     Margin outer, inner;
-    SearchOutline outline;
-    bool classicView = false;
     int changes = 0;
     bool blocked = false;
     double barHeight = 0, popupHeight = 0;
     bool busy = false;
 
     void Restore() noexcept {
-        outline.Restore();
         inner.Restore();
         outer.Restore();
     }
@@ -6795,7 +6908,6 @@ struct Page {
         Restore();
         grid = {};
         spacer = {};
-        outline.target = {};
         box = {};
     }
 };
@@ -6822,9 +6934,6 @@ bool FindPage() {
         auto e = child.try_as<Element>();
         if (!e) continue;
         auto name = e.Name();
-        if (name == L"TaskbarSearchBackground" && Grid::GetRow(e) == 3) {
-            if (auto b = e.try_as<wuxc::Border>()) page.outline.target = winrt::make_weak(b);
-        }
         if (name == L"TaskbarMargin" && Grid::GetRow(e) == 2 && e.try_as<wuxc::Border>())
             spacer = e;
         if (name == L"SearchBoxControl" &&
@@ -6851,14 +6960,10 @@ HWND BarOnMonitor(HMONITOR monitor) {
 // LayoutUpdated notification while typing uses these cached values.
 void Measure(HWND hwnd, bool opening = false) noexcept {
     page.barHeight = 0;
-    HIGHCONTRAST contrast{sizeof(contrast)};
-    page.classicView = classic && SystemParametersInfo(SPI_GETHIGHCONTRAST,
-        sizeof(contrast), &contrast, 0) && !(contrast.dwFlags & HCF_HIGHCONTRASTON);
     auto monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL);
     MONITORINFO mi{sizeof(mi)};
     if (!monitor || !GetMonitorInfo(monitor, &mi)) return;
     auto bar = BarOnMonitor(monitor);
-    page.classicView = page.classicView && bar && GetProp(bar, SearchFace::kPainted);
     RECT bounds{}, popup{};
     if (!bar || !GetWindowRect(bar, &bounds) || !GetWindowRect(hwnd, &popup) ||
         (!opening && std::abs(popup.bottom - mi.rcMonitor.bottom) > 2) ||
@@ -6905,8 +7010,6 @@ void Adjust() noexcept {
                 page.outer.Set(grid, inset);
                 page.inner.Set(spacer, inset);
             }
-            if (page.classicView) page.outline.Hide(page.changes);
-            else page.outline.Restore();
             return true;
         };
         if (!fit()) page.Restore();
@@ -7009,13 +7112,11 @@ LRESULT WINAPI OnMessage(const MSG* msg) {
 }
 
 bool Init() {
-    classic = Wh_GetIntSetting(L"ClassicSearch") != 0;
     enabled = Wh_GetIntSetting(L"FitSearch") != 0;
     return WindhawkUtils::SetFunctionHook(DispatchMessageW, OnMessage, &dispatch);
 }
 
 void Settings() {
-    classic = Wh_GetIntSetting(L"ClassicSearch") != 0;
     enabled = Wh_GetIntSetting(L"FitSearch") != 0;
     if (HWND hwnd = attached) {
         RunFromWindowThread(hwnd, [](void* p) {
