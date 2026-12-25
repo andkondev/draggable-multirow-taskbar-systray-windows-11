@@ -6006,6 +6006,14 @@ constexpr WCHAR kResizeFillClass[] = L"AndkonTaskbarResizeFill";
 constexpr UINT kFillTimer = 3;
 COLORREF BarColor();
 
+// Explorer broadcasts each committed work area asynchronously. During
+// a multi-row shrink the preceding step can report its work area after
+// the next step has painted its cover but before the bar has moved.
+// Let the geometry check retire the cover in that case.
+bool InvalidatesResizeFill(UINT message, WPARAM action) {
+    return message != WM_SETTINGCHANGE || action != SPI_SETWORKAREA;
+}
+
 LRESULT CALLBACK ResizeFillProc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
     if (message == WM_NCHITTEST) return HTTRANSPARENT;
     if (g_unloading) return DefWindowProc(hwnd, message, w, l);
@@ -6022,7 +6030,7 @@ LRESULT CALLBACK ResizeFillProc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
     }
     if (message == WM_DISPLAYCHANGE || message == WM_DPICHANGED ||
         message == WM_THEMECHANGED || message == WM_SETTINGCHANGE) {
-        ShowWindow(hwnd, SW_HIDE);
+        if (InvalidatesResizeFill(message, w)) ShowWindow(hwnd, SW_HIDE);
         return 0;
     }
     return DefWindowProc(hwnd, message, w, l);
@@ -6056,7 +6064,10 @@ void PrepareResizeFill(HWND grip, GripState& state, int next) {
     if (height <= 0 || height >= r.bottom - r.top) return;
 
     state.fillTop = r.bottom - height;
-    state.fillUntil = GetTickCount64() + 300;
+    // This deadline also includes time in the shell's layout queue.
+    // A busy 4-to-1 shrink can take over 300 ms on its last step.
+    // Normal completion still hides the cover after 35 ms of settling.
+    state.fillUntil = GetTickCount64() + 750;
     if (!SetTimer(grip, kFillTimer, 16, nullptr) ||
         !SetWindowPos(state.fill, bar, r.left, state.fillTop,
                       r.right - r.left, height,
@@ -6073,6 +6084,7 @@ void CheckResizeFill(HWND grip, GripState& state) {
     RECT r{};
     if (now >= state.fillUntil || !state.fill ||
         !GetWindowRect(state.owner, &r) || !IsWindowVisible(state.owner) ||
+        !(GetWindowLongPtr(state.owner, GWL_EXSTYLE) & WS_EX_TOPMOST) ||
         GetWindow(state.fill, GW_HWNDPREV) != state.owner) {
         HideResizeFill(grip, state);
         return;
@@ -6169,7 +6181,7 @@ LRESULT CALLBACK GripWndProc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         case WM_DPICHANGED:
             // The backing is a child. Only top-level windows receive
             // broadcasts, so forward the update even with resizing off.
-            HideResizeFill(hwnd, *state);
+            if (InvalidatesResizeFill(message, w)) HideResizeFill(hwnd, *state);
             if (auto child = BackingFor(state->owner)) PostMessage(child, kUpdateFill, 0, 0);
             UpdateGrip(hwnd, *state);
             return 0;
