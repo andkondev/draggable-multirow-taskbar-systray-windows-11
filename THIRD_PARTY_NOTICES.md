@@ -1,10 +1,34 @@
-# Third-Party Notices
+# Third-party notices
 
-This project is a GPL-3.0 Windhawk mod derived from and integrating work from
-four Windhawk taskbar mods by m417z. The upstream source headers state that the
-source code is published under the GNU General Public License v3.0.
+## Andkon Multirow Taskbar 2.0
 
-## Included Windhawk Mod Sources
+[Andkon Multirow Taskbar](mods/andkon-multirow-taskbar.wh.cpp) is a
+GPL-3.0 derivative. The source includes the December 2026 changes by andkon.
+The [license](LICENSE) applies to the combined mod.
+
+- **Shaerif** wrote [Taskbar Resize and Rows Without Symbols 0.1.35](https://github.com/Shaerif/windhawk-mods/blob/706be5fcc4fd17afda78769af883a168a9d5c703/mods/taskbar-resize-rows-nosymbols.wh.cpp),
+  Windhawk ID `taskbar-resize-rows-nosymbols`, GPL-3.0. Its XAML diagnostics,
+  taskbar layout and tray handling form the starting point for this version.
+- **m417z** wrote [Always show all taskbar tray icons 1.1](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-notification-icons-show-all.wh.cpp),
+  Windhawk ID `taskbar-notification-icons-show-all`, GPL-3.0. Version 2
+  adapts its approach to showing ordinary notification icons.
+- The XAML diagnostics code builds on m417z's [Windows 11 Taskbar Styler](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/windows-11-taskbar-styler.wh.cpp)
+  and [ExplorerTAP by the TranslucentTB contributors](https://github.com/TranslucentTB/TranslucentTB/tree/b8716c1207037013515a289c365918cb4aea109e/ExplorerTAP).
+  The [visual tree watcher](https://github.com/TranslucentTB/TranslucentTB/blob/b8716c1207037013515a289c365918cb4aea109e/ExplorerTAP/visualtreewatcher.cpp#L32-L72)
+  also informed the matching of a XAML root to its own display.
+- The base credits [Taskbar height and icon size](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-icon-size.wh.cpp)
+  for techniques used to request a taskbar resize.
+
+Changes include recognizing each shell surface, managing its lifetime,
+placing and repainting the resize edge, preserving pinned app transitions,
+drawing full-width running indicators, positioning the Search launcher and
+native editor, and integrating tray visibility. The original implementation
+is retained separately for reference.
+
+## Earlier Andkon implementation
+
+The [previous source](mods/draggable-multirow-taskbar-systray-windows-11.wh.cpp)
+combines four GPL-3.0 mods by m417z. Their original references follow.
 
 ### Taskbar height and icon size
 
@@ -40,7 +64,7 @@ source code is published under the GNU General Public License v3.0.
 
 ## Windhawk
 
-This mod is built for Windhawk:
+Both versions run in Windhawk.
 
 - Project: https://windhawk.net/
 - Source: https://github.com/ramensoftware/windhawk
