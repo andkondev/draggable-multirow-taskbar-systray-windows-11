@@ -2561,6 +2561,10 @@ struct History : std::enable_shared_from_this<History> {
             active.push_back(std::move(state));
             ScheduleCleanup();
         }
+        Remember(items);
+    }
+
+    void Remember(std::vector<Live> const& items) {
         previous.resize(items.size());
         for (size_t i = 0; i < items.size(); ++i) {
             auto& s = previous[i];
@@ -2580,8 +2584,7 @@ void Track(TrackedElement& entry, List const& list,
     // Windows can change density and Search width after the first row
     // layout. Follow actual slot changes for this resize only. One final
     // pass is necessary even if XAML goes idle before the deadline.
-    if (g_settings.smoothLaunch && layout.settleDue && !finalPass &&
-        now < layout.reflowLimit && entry.motion) {
+    if (layout.settleDue && !finalPass && now < layout.reflowLimit && entry.motion) {
         const auto& previous = entry.motion->previous;
         bool changed = items.size() != previous.size();
         for (size_t i = 0; !changed && i < items.size(); ++i) {
@@ -2594,7 +2597,7 @@ void Track(TrackedElement& entry, List const& list,
         }
     }
 
-    if (g_settings.smoothLaunch && (finalPass || now < layout.reflowUntil)) {
+    if (finalPass || now < layout.reflowUntil) {
         // During a row change Windows also switches the overflow, Search
         // and small-icon layouts. Previously its implicit motion traversed
         // the new tray while the old, wider slots were being discarded.
@@ -2611,13 +2614,21 @@ void Track(TrackedElement& entry, List const& list,
     }
     Indicators::Sync(entry.handle, items);
     try {
-        if (g_unloading || !g_settings.smoothLaunch || !list) {
+        const bool animate = g_settings.smoothLaunch;
+        if (g_unloading || !list || (!animate && !layout.settleDue)) {
             entry.motion.reset();
             return;
         }
         if (!entry.motion) entry.motion = std::make_shared<History>();
         auto history = entry.motion;
-        history->Update(items, list, rows);
+        if (animate) {
+            history->Update(items, list, rows);
+        } else {
+            // A density change is part of resizing, even with launch
+            // animation off. Discard the history after the final pass.
+            history->active.clear();
+            history->Remember(items);
+        }
     } catch (...) {
         entry.motion.reset();
         Wh_Log(L"App replacement error %08X", winrt::to_hresult());
@@ -2626,7 +2637,8 @@ void Track(TrackedElement& entry, List const& list,
 
 void TrackSingle(TrackedElement& entry, Element const& repeater) {
     if ((!g_settings.smoothLaunch && !g_settings.classicButtons &&
-          !g_settings.classicSearch) || g_unloading) {
+          !g_settings.classicSearch && !entry.layout->settleDue &&
+          !entry.layout->settleOnce) || g_unloading) {
         entry.layout->face.reset();
         Indicators::ForgetList(entry.handle);
         entry.motion.reset();
@@ -2945,7 +2957,9 @@ void ArrangeRows(TrackedElement& entry) {
         }
     }
     std::vector<AppMotion::Live> live;
-    if (g_settings.smoothLaunch || g_settings.classicButtons) live.reserve(placed.size());
+    const bool needButtons = g_settings.smoothLaunch || g_settings.classicButtons ||
+                             layout.settleDue || layout.settleOnce;
+    if (needButtons) live.reserve(placed.size());
     double visibleHeight = fullHeight;
     if (auto root = repeater.XamlRoot()) {
         const double available = root.Size().Height;
@@ -2963,7 +2977,7 @@ void ArrangeRows(TrackedElement& entry) {
         double dy = p.element == fullSearch ? 0 :
                     i < leading ? (visibleHeight - rowHeight) / 2 : p.row * rowHeight;
         if (i >= leading) {
-            if (g_settings.smoothLaunch || g_settings.classicButtons)
+            if (needButtons)
                 live.push_back({p.element, p.slotX, p.element.ActualWidth(), p.row});
             PrepareMotion(layout, p.element, p.slotX, dx, dy);
         }
@@ -5030,7 +5044,7 @@ void Taskbars::Check() {
                 Later(layout.settleDue - now);
             } else if (layout.settleDue) {
                 layout.settleDue = 0;
-                if (auto e = entry.element.get(); g_settings.smoothLaunch && Ready(e)) {
+                if (auto e = entry.element.get(); Ready(e)) {
                     layout.settleOnce = true;
                     e.InvalidateArrange();
                 }
