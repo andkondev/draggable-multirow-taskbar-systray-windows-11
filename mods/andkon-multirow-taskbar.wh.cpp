@@ -2272,16 +2272,16 @@ Element Child(Element const& parent, std::wstring_view name) {
     return nullptr;
 }
 
-void Settle(Element const& e) {
+void Settle(Element const& e, bool restoreOpacity = true) {
     if (!e || e.Visibility() != wux::Visibility::Visible || e.Opacity() != 1) return;
     auto visual = Preview::GetElementVisual(e);
     auto implicit = visual.ImplicitAnimations();
     visual.ImplicitAnimations(nullptr);
     try {
         visual.StopAnimation(L"Offset");
-        visual.StopAnimation(L"Opacity");
+        if (restoreOpacity) visual.StopAnimation(L"Opacity");
         visual.Offset(e.ActualOffset());
-        visual.Opacity(1);
+        if (restoreOpacity) visual.Opacity(1);
     } catch (...) {
         visual.ImplicitAnimations(implicit);
         throw;
@@ -2664,6 +2664,15 @@ void TrackSingle(TrackedElement& entry, Element const& repeater) {
         return a.x < b.x;
     });
     SearchFace::Update(*entry.layout, candidates, candidates.size());
+    // The shell switches icon density during a resize. Move the launchers
+    // with the pins so Task View cannot slide through the first app.
+    if (entry.layout->settleOnce || GetTickCount64() < entry.layout->reflowUntil) {
+        for (size_t i = 0; i < items.size() && i < 3; ++i) {
+            if (!IsCenteredLauncher(items[i].item)) break;
+            try { Settle(items[i].item, /*restoreOpacity=*/false); }
+            catch (...) {}
+        }
+    }
     Track(entry, list, items, 1);
 }
 } // namespace AppMotion
@@ -2984,6 +2993,13 @@ void ArrangeRows(TrackedElement& entry) {
         SetRowOffset(layout, p.element, dx, dy);
     }
 
+    // A multi-row list keeps its launchers outside AppMotion::Track.
+    if (layout.settleOnce || GetTickCount64() < layout.reflowUntil) {
+        for (size_t i = 0; i < leading; ++i) {
+            try { AppMotion::Settle(items[i].element, /*restoreOpacity=*/false); }
+            catch (...) {}
+        }
+    }
     AppMotion::Track(entry, list, live, rows);
 
     // The button list is made exactly as wide as the rows can hold, so Windows
