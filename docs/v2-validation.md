@@ -6,6 +6,17 @@ Windhawk 1.7.3, bottom taskbar, left alignment, labeled buttons, 17 pins,
 pixels. The tests use the native shell. The old Andkon and Shaerif mods
 were disabled throughout testing of the integrated build.
 
+## Summary
+
+| Check | Result on this laptop |
+| --- | --- |
+| Startup | Six automatic sign-ins at one and three rows. No wallpaper gaps after the first solid row. Search and the clock first painted on the top row in all three tall starts. |
+| Dragging | 129 of 129 regular drags reached the target. Auto-hide, rapid reversals and disabling during a drag also passed separate checks. |
+| Search | Top and bottom clicks, Enter and selecting a result passed. An open query survived 20 fast expansions. Close Search before changing its settings or enabling the mod. |
+| Buttons | Inactive lines shortened by 10 pixels. The pins stayed in order through six launch and close cycles. Some icons can blink while Windows changes their size. |
+| Notification area | All six additional icons appeared and the existing per-app preferences survived. This version keeps Quick Settings grouped. |
+| Hardware limits | One screen at two resolutions. Multiple monitors, touch, real high contrast, right-to-left layouts and sleep or resume are unverified. |
+
 ## How to check another build
 
 Use a test machine and save open work before testing shell extensions.
@@ -101,10 +112,6 @@ icon inside an otherwise correct button.
    reconnect it and check both work areas and restored settings.
 
 ## Observations on the reference system
-
-**Checkpoint for testing.** Startup, the final application and tray
-checks, a repeat performance sample and extended idle checks are pending.
-The source has been frozen so the remaining checks can use the same build.
 
 Tested locally on 25 December 2026 with a dark taskbar and light
 applications. Windhawk's x64 compiler used the options in the mod
@@ -288,7 +295,12 @@ briefly placed Task View over the first pin. The recorded intervals
 were 71 to 145 ms, starting while the second row was still visible.
 The final build moves those controls together when Windows reflows the
 bar. A scan of all three rows found no contact in ten repeats of that
-transition with the same load, five at each speed.
+transition with the same load, five at each speed. The same check also
+passed with Smooth launch turned off. In that four-drag run with 12
+windows, all 404 samples showed Start and continuous coverage at the
+bottom. Once, on the last shrink, the reported window height caught up
+with the painted row in the next sample, 34 ms later. Smooth launch was
+restored afterward.
 
 ### When Windows changes icon size
 
@@ -303,20 +315,27 @@ same pins disappeared for two samples (67 ms) while closing windows.
 There was no dropout during the pins-only cycles at a fixed icon size.
 The mod leaves the Windows preference unchanged.
 
-Two earlier comparison runs used Settings > Personalization > Taskbar and
-the **Show smaller app icons** control on this build. The [Windows setting](https://support.microsoft.com/en-us/servicing/os/windows-11/2025/06/june-26-2025-kb5060829-os-build-26100-4484-preview)
+Three short runs on the release build compared the Windows choices for
+**Show smaller app icons** in Settings > Personalization > Taskbar. The [Windows setting](https://support.microsoft.com/en-us/servicing/os/windows-11/2025/06/june-26-2025-kb5060829-os-build-26100-4484-preview)
 also appears under Taskbar behaviors as **Show smaller taskbar buttons**
-on other versions. Each run started at one row with 17 pins and 12 open
-windows. The table counts the visible app buttons, excluding overflow.
+on other versions. Each run started at one row with 17 pins, nine tray
+icons and 12 open windows. The table counts visible app buttons,
+excluding overflow. These three four-drag cycles are separate from
+the 129 regular drags.
 
 | Preference | One row | Two rows | Three rows | Dropout while resizing |
 | --- | --- | --- | --- | --- |
-| When taskbar is full | 21 | 29 | 29 | Observed |
-| Never | 17 | 29 | 29 | None seen in 395 samples |
-| Always | 21 | 29 | 29 | None seen in 397 samples |
+| When taskbar is full | 21 | 29 | 29 | Two gaps, 126 and 31 ms, in 406 samples |
+| Never | 18 | 29 | 29 | None seen in 400 samples |
+| Always | 21 | 29 | 29 | None seen in 406 samples |
 
-Never keeps the larger icons. Always trades icon size for room. Restored
-and verified the original **When taskbar is full** choice after each run.
+Never keeps the larger icons. Always trades icon size for room. The original
+**When taskbar is full** choice was restored and checked after each
+fixed-size run. The 806 fixed-size samples kept Start, the date and
+system buttons visible. In one sample at the smaller icon size the
+bar had shrunk by one row ahead of its reported bounds. The next
+sample 40 ms later matched.
+
 Capacity depends on label lengths, scaling, Search and the tray.
 
 ### Resizing with auto-hide
@@ -353,6 +372,119 @@ including two holds above the four-row maximum. All 1,182 mouse-capture
 samples kept the bar on the bottom edge and the test app in front.
 Disabling during a hold also unloaded both components, left the native
 bar able to hide and restored all three rows on re-enable.
+
+### Startup with one and three rows
+
+All six restarts of the final build reached the desktop automatically.
+The one-time recorder started with Explorer and sampled the bottom of
+the display for 62 seconds on each run. It was a separate diagnostic.
+It does not ship with the mod. Samples before the desktop became
+accessible were excluded. Times below are measured between the first
+frames showing each state. A zero means they fell in the same sample.
+
+| Saved height | First solid row to full height, ms | Full height to Start, ms | Samples from Start onward |
+| --- | --- | --- | --- |
+| One row, three restarts | 0, 0, 0 | 222, 0, 0 | 3,586 |
+| Three rows, three restarts | 79, 42, 35 | 301, 296, 307 | 3,632 |
+
+All 7,218 samples from the appearance of Start onward showed the
+expected height, a visible Start button centered within four pixels
+and continuous coverage down to the bottom edge. A full-width strip
+of wallpaper or a blackout under the buttons did not recur. Windows
+can show a blank solid row before the full background and populate the
+Search prompt and tray icons later. Sampling intervals varied, with a
+longest interval after Start of 548 ms. Shorter events can be missed.
+
+Both the system group and date matched their reference images from
+the first Start icon in every run.
+From that point, all 7,218 measurements placed them within two pixels
+of the vertical center. This measured the Wi-Fi, volume and battery
+buttons and the date, excluding the changing time and ordinary tray icons.
+
+On the six runs, the first solid row appeared 712 to 1,308 ms
+after the first accessible capture. Before any taskbar was painted,
+Windows could show the desktop wallpaper alone. A visual review of
+all 49 distinct early captures through the appearance of Start
+found no floating taskbar buttons or wallpaper inside a painted row.
+
+In each three-row start, one sample showed the first pins, empty
+Search box, date and system controls on the top row of the already
+solid bar. In the next sample, 88, 75 or 81 ms later, Start was
+present, Search filled the column and the clock had centered.
+The time between samples does not measure the exact visible duration.
+
+Each recording had one Explorer process after Start appeared. Both
+Explorer and SearchHost loaded the verified build. The Application log
+was checked for matching crash, hang and error reports (IDs 1000, 1001
+and 1002). No matching reports appeared. Checks for a visible Windhawk
+toolkit or warning dialog before and after using Search found none.
+An additional Windows restart with all mods off served as the Search
+comparison described above. It is excluded from the six runs.
+
+An earlier series on `0190c29` also passed six automatic sign-ins with
+7,257 samples from Start onward. Startup CPU readings from that earlier
+series varied. About 38 seconds after launch, Explorer had used 24 CPU
+seconds on the all-mods-off restart and 25 seconds on one `0190c29`
+restart. Other starts reached 34 CPU seconds before settling. These
+values include all the shell's startup work. They do not isolate the
+mod's cost or establish a performance improvement or regression.
+
+### Search and the launcher buttons
+
+At three rows, clicking 10 pixels from the top and 8 pixels from the
+bottom of the full Search column opened the native editor. It stayed
+focused while typing **calculator**, first launched with Enter and then
+by clicking the matching result. The white column remained in place in
+479 screen samples. The input field was 275 by 40 pixels and centered at
+Y 990 within the 180-pixel taskbar. Search results ended 16 pixels above
+the bar. Compact Search, the Search icon and Win+S with Search hidden
+or set to the full box all accepted text and dismissed with Escape.
+
+With one row, the full box changed to a 55-pixel Search icon as the
+notification icons arrived. Typing worked in the panel, and toggling
+the mod with that editor focused maintained the same edit coordinates.
+At two rows the bottom of the 275 by 120 pixel column accepted a click.
+At four rows the top of the 275 by 240 pixel column did too. Both
+launched Calculator with Enter. At all four heights, including the
+icon-only presentation at one row, results had 16 pixels of clearance.
+
+After three separate edge drags, Start, Task View and Search were hovered
+and clicked 391 to 418 ms after releasing the mouse. All opened
+the intended surface and dismissed. With centered alignment, 17 pins
+and 12 temporary windows, a third-row button activated the right window.
+The original left alignment was restored.
+
+### Desktop controls and screen size
+
+The five-pixel grip spanned the full 1,920 pixels. Testing every other
+horizontal pixel 0, 1 and 3 pixels down from the top found the grip,
+including over the clock. At offsets of 6 and 9 pixels no test point hit
+it. A maximized test window ended at Y 900. A full-screen window reached
+Y 1080 and took input at the old grip position. Restoring the window
+brought the grip back. Show Desktop minimized and restored the same app
+using clicks in the upper and lower parts of the strip.
+
+Start, Task View, the clock, Quick Settings, a thumbnail and a jump list
+each produced the expected change in the sampled screen area and
+dismissed. Switching this screen to 1600 by 900 at 100% changed the
+three-row height from 180 to 144 pixels. It returned to 180 after
+restoring 1920 by 1080 at 125%. The background tracked the light and
+dark system themes. The original screen mode and theme were restored.
+
+Six more clicks tested the notification area just after resizing.
+The test dragged down to one row and back up to two before each
+pair of clicks. The clock and Quick Settings opened on both rows.
+Escape restored the covered area. A temporary notification icon
+received both clicks. The time between releasing a drag and releasing
+the click was 380 to 455 ms. All nine saved states in this sequence
+showed the clock and Quick Settings centered at the chosen height.
+
+With the show-all option on, Windows exposed nine ordinary tray icons.
+Turning it off showed eight. Turning it back on showed nine, and all six
+temporary icons appeared when added. After removing them the count
+returned to nine. The 40 saved entries for notification icons matched
+their earlier per-app choices. The live read-only layout test saw all
+17 pins on the first row, a 180-pixel bar, nine tray icons and no overflow.
 
 ### Keeping Search readable during a live update
 
@@ -451,14 +583,89 @@ openings used the top, center and bottom of the box four times each.
 All 12 reached the expected position. None of the 874 captured samples
 showed the displaced light editor above the taskbar.
 
+### Running lines, button backgrounds and animation
+
+The Windows 10 reference shows Calculator at 1:10, 1:15 and 1:19.
+The measurements below come from the straight part of the line,
+in screen pixels. The two systems have different scaling, button
+widths and accent colors.
+
+| Calculator state | Windows 10 recording | Windows 11 laptop |
+| --- | --- | --- |
+| Active | 179 | 134 |
+| Minimized, pointer away | 169 | 124 |
+| Minimized, pointer over button | 179 | 134 |
+
+The active and hovered backgrounds differed from the resting one.
+A click restored the 134-pixel line. Closing the window returned the
+original 55-pixel pin with no line. With 12 temporary windows, the selected third-row button had a 110-pixel line.
+Bringing Calculator forward changed it to 100 and changed its background.
+All 12 inactive buttons then had shorter centered lines. Matching
+the buttons by window ID also passed after closing Calculator and
+two groups of three windows.
+
+The seven-state test recorded 355 samples. Six more open and close
+cycles recorded another 471. In both runs, the Calculator icon,
+one pin to its left and four on its right stayed identifiable and in
+order. The closest measured distance between neighboring icon centers
+was 38 pixels using 30-pixel image patches. The moving icons reached
+intermediate positions before settling. The largest interval between
+samples was 77 ms. Brief motion between captures can be missed.
+
+With ten long labels wrapping across three rows, 18 samples during
+the last opening and 18 during a close showed the buttons moving.
+The first 125 pixels of the tray matched the settled picture within
+30 levels per color channel throughout both sequences. The foreground
+window remained the same.
+
+### Idle after resizing
+
+The one-row run followed the pins-only cycles before the six restarts.
+The three-row run followed the last restart and the application,
+Search and tray tests. Each observation lasted five minutes. CPU
+time is for each whole process. The measurements are rounded to the
+nearest millisecond.
+
+| Rows | Process | Elapsed, s | CPU, s | Working set, MiB | Handles |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Explorer | 299.77 | 0.125 | 445 to 442 | 5,602 to 5,560 |
+| 1 | SearchHost | 299.77 | 0.016 | 165 to 164 | 1,196 to 1,196 |
+| 3 | Explorer | 299.78 | 0.297 | 332 to 330 | 4,612 to 4,593 |
+| 3 | SearchHost | 299.78 | 0.047 | 166 to 161 | 1,377 to 1,217 |
+
+The periodic checks also found the grip and the expected height every
+time. Neither process restarted. Two brief observations cannot rule out
+a slow resource leak or predict performance on other hardware.
+
 ### Repeated pointer movement
 
-A check for a performance regression moved the pointer across Start,
-Search, Task View and the first few pins 48 times per build. The previous
-build (`6a593ce5`) used 1.594 seconds of Explorer CPU time in 30.96 seconds.
-The final build used 2.219 seconds in 30.88 seconds. SearchHost used
-0.063 seconds on the last run. This short comparison does
-not establish a speedup. It includes the rest of Explorer's activity.
+The pointer crossed Start, Search, Task View and the space under the
+first several pins 48 times per run. Each test included two 12-second pauses.
+CPU values in seconds refer to the whole process and include unrelated
+shell work. The last column adds both pauses. A zero means no
+measurable tick.
+
+| Build | Motion, s | Explorer CPU, s | SearchHost CPU, s | Explorer during pauses, s |
+| --- | --- | --- | --- | --- |
+| 6a593ce5 | 30.96 | 1.594 | 0.000 | 0.047 |
+| 527aa00c | 30.74 | 1.578 | 0.000 | 0.031 |
+| Release, before restart | 30.88 | 2.219 | 0.063 | 0.031 |
+| Release, after startup tests | 30.98 | 1.766 | 0.000 | 0.031 |
+| Release, repeat | 30.73 | 2.250 | 0.000 | 0.000 |
+
+The release runs ranged from 1.766 to 2.250 seconds of Explorer CPU.
+These values were higher than the two earlier single runs. They do
+not isolate the cost of the mod or establish a speed difference. The
+release checks averaged about 0.5% to 0.6% of the machine's 12 logical
+processors during motion. This includes Windows rendering the hover
+states.
+
+A separate run used 17 pins and 12 labeled windows. The pointer
+crossed the app area 16 times on each row, from X 420 to 1473
+and back. There were 18, 7 and 4 buttons on the three rows.
+Over 30.61 seconds of movement, Explorer used 2.250 CPU seconds
+and SearchHost used 0.016. Neither had a measurable CPU tick
+during the two 12-second pauses.
 
 ### Limits of this evidence
 
@@ -471,5 +678,5 @@ centered layout with Widgets pinned at the far left was not exercised.
 In that configuration a launcher may still glide briefly over a pin when
 a crowded bar shrinks to one row. A few clean restarts cannot
 exclude an intermittent startup defect. Screenshots sample discrete
-frames and can miss shorter transitions. The initial secure desktop and any frames before the first
-successful capture are outside the recording.
+frames and can miss shorter transitions. The initial secure desktop
+and any frames before the first successful capture are outside the recording.

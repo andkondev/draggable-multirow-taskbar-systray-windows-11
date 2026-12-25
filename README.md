@@ -35,6 +35,8 @@ Keep it disabled when running version 2.
   four. The last height you drag to persists across sign-ins. Changing the
   Rows setting replaces the drag selection. Change the minimum and maximum
   to restrict the range. All connected taskbars share that row count.
+  At sign-in Windows can paint one solid row first. On a tall taskbar,
+  Search and the clock can briefly appear at the top before they center.
 - **Wrapping.** Pins and windows fill the first row before using the second.
   A tall bar with a single row of pins can be correct. Open more windows to
   see wrapping. Windows can shorten labels or switch to overflow when the
