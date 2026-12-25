@@ -18,6 +18,9 @@ The [license](LICENSE) applies to the combined mod.
   also informed the matching of a XAML root to its own display.
 - The base credits [Taskbar height and icon size](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-icon-size.wh.cpp)
   for techniques used to request a taskbar resize.
+- The timer observed during auto-hide drags also appears as the hide timer
+  in m417z's [Taskbar auto-hide when maximized](https://github.com/ramensoftware/windhawk-mods/blob/main/mods/taskbar-auto-hide-when-maximized.wh.cpp#L130).
+  This mod defers that check only during mouse capture on the resize strip.
 
 Changes include recognizing each shell surface, managing its lifetime,
 placing and repainting the resize edge, preserving pinned app transitions,

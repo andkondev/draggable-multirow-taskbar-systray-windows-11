@@ -5803,6 +5803,7 @@ struct GripState {
     int startRows = 0;
     bool atBottom = true;
     bool dragging = false;
+    bool timerFilter = false;
     int shrinkPending = 0;
     int shrinkStage = 0;
     HWND fill = nullptr;
@@ -5934,9 +5935,39 @@ void UpdateGrip(HWND hwnd, GripState& state) {
     }
 }
 
+std::atomic<int> g_activeDragCallbacks{0};
+LRESULT CALLBACK DragTimer(HWND bar, UINT msg, WPARAM w, LPARAM l,
+                           UINT_PTR id, DWORD_PTR) {
+    ++g_activeDragCallbacks;
+    // Explorer's hide check can fire while the pointer is just beyond the
+    // old edge, before the next row has snapped into place. Leave its timer
+    // running so Explorer makes its own decision on the next tick.
+    constexpr UINT_PTR kTrayHideTimer = 2;
+    HWND grip = reinterpret_cast<HWND>(id);
+    if (!g_unloading && msg == WM_TIMER && w == kTrayHideTimer && !l &&
+        GetCapture() == grip && GetWindow(grip, GW_OWNER) == bar) {
+        --g_activeDragCallbacks;
+        return 0;
+    }
+    if (msg == WM_NCDESTROY) RemoveWindowSubclass(bar, DragTimer, id);
+    LRESULT result = DefSubclassProc(bar, msg, w, l);
+    --g_activeDragCallbacks;
+    return result;
+}
+
+void EndTimerFilter(HWND hwnd, GripState& state) {
+    if (!state.timerFilter) return;
+    state.timerFilter = false;
+    if (!RemoveWindowSubclass(state.owner, DragTimer, reinterpret_cast<UINT_PTR>(hwnd)) &&
+        IsWindow(state.owner)) {
+        g_detachUncertain = true;
+    }
+}
+
 void FinishDrag(HWND hwnd, GripState& state) {
     if (!state.dragging) return;
     state.dragging = false;
+    EndTimerFilter(hwnd, state);
     if (GetCapture() == hwnd) ReleaseCapture();
     if (!g_unloading) {
         const int rows = state.shrinkPending ? state.shrinkPending : g_effectiveRows.load();
@@ -6152,11 +6183,26 @@ LRESULT CALLBACK GripWndProc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             state->startRows = g_effectiveRows;
             state->rowPx = MulDiv(g_settings.rowHeight, dpi ? dpi : 96, 96);
             SetCapture(hwnd);
+            if (GetWindowLongPtr(hwnd, GWLP_USERDATA) != reinterpret_cast<LONG_PTR>(state))
+                return 0;
             state->dragging = GetCapture() == hwnd;
+            if (state->dragging && !state->timerFilter) {
+                APPBARDATA info{sizeof(info)};
+                if ((SHAppBarMessage(ABM_GETSTATE, &info) & ABS_AUTOHIDE) &&
+                    GetWindowLongPtr(hwnd, GWLP_USERDATA) == reinterpret_cast<LONG_PTR>(state) &&
+                    GetCapture() == hwnd && !g_unloading) {
+                    state->timerFilter = SetWindowSubclass(state->owner, DragTimer,
+                                                           reinterpret_cast<UINT_PTR>(hwnd), 0);
+                }
+            }
             return 0;
         }
         case WM_MOUSEMOVE:
-            if (!(w & MK_LBUTTON)) return 0;
+            if (!(w & MK_LBUTTON)) {
+                // Recover if the release did not reach this grip.
+                FinishDrag(hwnd, *state);
+                return 0;
+            }
             [[fallthrough]];
         case WM_LBUTTONUP: {
             if (!state->dragging || state->rowPx <= 0 || g_unloading) return 0;
@@ -6201,6 +6247,7 @@ LRESULT CALLBACK GripWndProc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             PostMessage(state->owner, WM_CONTEXTMENU, (WPARAM)state->owner, l);
             return 0;
         case WM_NCDESTROY:
+            EndTimerFilter(hwnd, *state);
             KillTimer(hwnd, kGripTimer);
             KillTimer(hwnd, kShrinkTimer);
             if (state->shrinkPending) g_pendingHeightRows = 0;
@@ -7132,7 +7179,7 @@ void Wh_ModUninit() {
     clean &= StopGrips();
     clean &= StopBarFills();
     clean &= UnregisterGripClass();
-    if (!clean || g_detachUncertain) KeepCallbackCodeLoaded();
+    if (!clean || g_detachUncertain || g_activeDragCallbacks) KeepCallbackCodeLoaded();
 
     RequestTaskbarRecalc(true);
 }
