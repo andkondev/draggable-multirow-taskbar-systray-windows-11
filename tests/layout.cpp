@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <random>
+#include <vector>
 
 using namespace RowGeometry;
 
@@ -16,6 +17,32 @@ static void check(bool ok, int line) {
     }
 }
 #define CHECK(...) check((__VA_ARGS__), __LINE__)
+
+static void searchMargins() {
+    struct Thickness { double Left, Top, Right, Bottom; };
+    // XAML stores a 43.6-DIP inset (45-unit rows at 125%) rounded to
+    // single precision. Both margins must still be recognized on unload.
+    Thickness desired{0, 0, 0, (169.0 / 1.25 - 48) / 2};
+    auto observed = desired;
+    observed.Bottom = static_cast<float>(observed.Bottom);
+    CHECK(desired.Bottom != observed.Bottom);
+    CHECK(SameThickness(desired, observed));
+    for (double scale : {1.0, 1.25, 1.5, 1.75, 2.0}) {
+        for (int rows = 2; rows <= 10; ++rows) {
+            for (int h = 24; h <= 200; ++h) {
+                double pixels = std::round(rows * h * scale);
+                desired.Bottom = (pixels / scale - 48) / 2;
+                observed.Bottom = static_cast<float>(desired.Bottom);
+                CHECK(SameThickness(desired, observed));
+                observed.Bottom += 1 / scale;
+                CHECK(!SameThickness(desired, observed));
+            }
+        }
+    }
+    for (auto m : {Thickness{1, 0, 0, 0}, Thickness{0, 1, 0, 0},
+                   Thickness{0, 0, 1, 0}, Thickness{0, 0, 0, 1}})
+        CHECK(!SameThickness(m, Thickness{}));
+}
 
 static void packing() {
     // A short last slot leaves a gap. Keep the three leading controls'
@@ -165,9 +192,104 @@ static void drags() {
     }
 }
 
+static void notificationArea() {
+    struct Run { int span, row = -1, column = -1; };
+    std::vector<Run> items(9, {1});
+    items.push_back({3});
+    CHECK(!PlaceTrayRuns(items, 0));
+    CHECK(PlaceTrayRuns(items, 1) == 12);
+    CHECK(items.back().column == 9 && items.back().row == 0);
+    CHECK(VisibleTrayRows(3, 0, 168.0 / 1.25, 45) == 3);
+    for (double scale : {1.0, 1.25, 1.5, 1.75, 2.0}) {
+        for (int rows = 2; rows <= 10; ++rows) {
+            for (int h = 24; h <= 200; ++h) {
+                double surface = (std::floor(rows * h * scale) - 1) / scale;
+                CHECK(VisibleTrayRows(rows, 0, surface, h) == rows);
+                CHECK(VisibleTrayRows(rows, 0, surface - h, h) == rows - 1);
+                CHECK(VisibleTrayRows(rows, rows - 1, surface, h) == rows - 1);
+            }
+        }
+    }
+    for (int rows = 1; rows <= 10; ++rows) {
+        for (int height : {24, 40, 48, 60, 72, 96, 200}) {
+            for (int visible = 1; visible <= 10; ++visible) {
+                for (int pending = 0; pending <= 10; ++pending) {
+                    int limited = std::min(rows, pending ? pending : rows);
+                    CHECK(VisibleTrayRows(rows, pending, height * visible, height)
+                          == std::min(limited, visible));
+                    CHECK(VisibleTrayRows(rows, pending, height * visible - 0.25, height)
+                          == std::min(limited, visible));
+                    CHECK(VisibleTrayRows(rows, pending, height * visible - 3, height)
+                          == std::min(limited, std::max(1, visible - 1)));
+                }
+            }
+        }
+    }
+    CHECK(PlaceTrayRuns(items, 3) == 4);
+    CHECK(items.back().column == 1 && items.back().row == 2);
+    CHECK(PlaceTrayRuns(items, 2) == 6);
+    CHECK(items.back().column == 3 && items.back().row == 1);
+    CHECK(PlaceTrayRuns(items, 4) == 3);
+    CHECK(items.back().column == 0 && items.back().row == 3);
+    items.back().span = 4; // Power with percentage.
+    CHECK(PlaceTrayRuns(items, 3) == 5 && items.back().row == 2);
+    items.back().span = 2; // No battery on a desktop.
+    CHECK(PlaceTrayRuns(items, 3) == 4 && items.back().row == 2);
+    items.insert(items.end() - 1, {2});
+    CHECK(PlaceTrayRuns(items, 3) == 5 && items.back().row == 2);
+    items.back().span = 0;
+    CHECK(!PlaceTrayRuns(items, 2));
+    items.back().span = -1;
+    CHECK(!PlaceTrayRuns(items, 3));
+    items.assign(2, {2048});
+    CHECK(PlaceTrayRuns(items, 2) == 2048);
+    items.push_back({1});
+    CHECK(!PlaceTrayRuns(items, 3));
+    items.clear();
+    CHECK(!PlaceTrayRuns(items, 3));
+
+    // Independent minimax partition. Tab order must agree with row order
+    // even when placing a later icon in an earlier gap would save space.
+    std::mt19937 rng(26300);
+    for (int pass = 0; pass < 5000; ++pass) {
+        items.assign(rng() % 24, Run{1});
+        int extra = rng() % 6;
+        for (int i = 0; i < extra; ++i)
+            items.push_back({1 + static_cast<int>(rng() % 4)});
+        items.push_back({2 + static_cast<int>(rng() % 4)});
+        int n = static_cast<int>(items.size());
+        std::vector<int> best(n + 1, 0);
+        for (int j = 1; j <= n; ++j)
+            best[j] = best[j - 1] + items[j - 1].span;
+        for (int rows = 2; rows <= 10; ++rows) {
+            for (int j = n; j > 0; --j) {
+                int width = 0;
+                for (int cut = j - 1; cut >= 0; --cut) {
+                    width += items[cut].span;
+                    best[j] = std::min(best[j], std::max(width, best[cut]));
+                }
+            }
+            int columns = PlaceTrayRuns(items, rows);
+            CHECK(columns == best[n]);
+            int row = 0, col = 0;
+            for (auto const& part : items) {
+                CHECK(part.row < rows && part.column >= 0);
+                CHECK(part.column + part.span <= columns);
+                CHECK((part.row == row && part.column == col) ||
+                      (part.row == row + 1 && part.column == 0));
+                row = part.row;
+                col = part.column + part.span;
+            }
+        }
+    }
+}
+
 int main() {
+    searchMargins();
+    notificationArea();
     packing();
     monitors();
     drags();
-    std::cout << "PASS: row packing, monitor coordinates, auto-hide edges and drag thresholds\n";
+    std::cout << "PASS: row packing, monitor coordinates, auto-hide edges, drag thresholds\n"
+                 "      45,000 notification layouts, Search margins and rounding cases\n";
 }

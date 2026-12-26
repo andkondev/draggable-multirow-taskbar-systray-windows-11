@@ -1,6 +1,6 @@
 # Third-party notices
 
-## Andkon Multirow Taskbar 2.0
+## Andkon Multirow Taskbar 2.1
 
 [Andkon Multirow Taskbar](mods/andkon-multirow-taskbar.wh.cpp) is a
 GPL-3.0 derivative. The source includes the December 2026 changes by andkon.
@@ -25,7 +25,9 @@ The [license](LICENSE) applies to the combined mod.
 Changes include recognizing each shell surface, managing its lifetime,
 placing and repainting the resize edge, preserving pinned app transitions,
 drawing full-width running indicators, positioning the Search launcher and
-native editor, and integrating tray visibility. The original implementation
+native editor, and integrating tray visibility. Version 2.1 places Windows'
+own status controls in the notification rows and adds optional mouse
+shortcuts for Wi-Fi and sound. The original implementation
 is retained separately for reference.
 
 ## Earlier Andkon implementation

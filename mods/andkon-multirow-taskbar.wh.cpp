@@ -2,7 +2,7 @@
 // @id              andkon-multirow-taskbar
 // @name            Andkon Multirow Taskbar
 // @description     Drag the Windows 11 taskbar edge to resize rows of application buttons and notification icons.
-// @version         2.0.0
+// @version         2.1.0
 // @author          andkon
 // @github          https://github.com/andkondev
 // @homepage        https://andkon.dev/
@@ -37,6 +37,15 @@ Explorer XAML diagnostics consumers before enabling this mod.
 - The full Search box uses the Windows editor and results. Its English
   prompt, rectangular appearance and panel positioning can be turned off.
 - Showing ordinary tray icons leaves the saved per-app preferences intact.
+- On two or more rows, **Include system icons** places Windows' network,
+  volume and battery controls side by side in the same grid as app icons.
+  They keep their own hover areas, tooltips and right-click menus. Windows
+  controls their order. They cannot be moved into overflow individually.
+  A one-row taskbar keeps its original spacing.
+- **Open Wi-Fi and sound panels directly** is optional. With it on, a mouse
+  click can open available networks or the sound output list. Click battery
+  or press **Win+A** for Quick Settings. If an update changes what opens,
+  turn off this setting. Keyboard activation keeps its Windows behavior.
 
 ## Compatibility
 
@@ -101,6 +110,12 @@ This derivative is distributed under the GNU General Public License v3.0.
   $options:
   - wrap: Fill the rows
   - line: One line in the middle
+- IntegrateSystemIcons: true
+  $name: Include system icons in the notification rows
+  $description: Keep the Windows controls for network, volume and battery side by side in the same grid as app and status icons. Only applies when icons fill two or more rows. One row and unfamiliar layouts use the standard Windows controls.
+- DirectStatusClicks: false
+  $name: Open Wi-Fi and sound panels directly
+  $description: On wrapped rows, a left click on a recognized Wi-Fi signal or volume icon opens available networks or sound output. Battery, Ethernet, unrecognized icons and Win+A keep Quick Settings. These Windows shortcuts can change with an update.
 - SeparateTrayIconsLayout: line
   $name: Buttons from the Separate System Tray Icons mod
   $description: Where that mod's sound, Bluetooth, network, Control Center and battery buttons go on a taskbar with two or more rows. They stay on one line unless you pick "Fill the rows". Stacked buttons keep the one row hover and click area. Nothing changes while that mod is off.
@@ -113,7 +128,7 @@ This derivative is distributed under the GNU General Public License v3.0.
   $description: With the shared grid of the Separate System Tray Icons mod, icons also go into the rows that are free above and below the clock and notification bell, so the notification area gets narrower. The clock keeps its place and size. A row counts as free when the clock doesn't reach into it, which takes 3 rows or more and the icon size highlight.
 - TrayHighlight: icon
   $name: Notification area highlight
-  $description: How tall the hover and click area of the notification area icons and the clock is on a taller taskbar. Show desktop always fills the full height.
+  $description: Choose the height of centered notification controls and the clock. In a shared grid each icon uses one row. Show desktop always fills the full height.
   $options:
   - icon: Icon size, like one row
   - full: Full taskbar height
@@ -204,6 +219,55 @@ bool VisibleEdge(const Bounds& bar, const Bounds& monitor, int grip,
     else edge.top = edge.bottom - grip;
     return true;
 }
+template<class Thickness>
+bool SameThickness(Thickness const& a, Thickness const& b) {
+    return std::abs(a.Left - b.Left) < 0.01 && std::abs(a.Top - b.Top) < 0.01 &&
+           std::abs(a.Right - b.Right) < 0.01 &&
+           std::abs(a.Bottom - b.Bottom) < 0.01;
+}
+
+// Layout reaches the new size before the host surface on growth. On a
+// shrink the host can crop the old layout before the next arrangement.
+// Fit whole rows in both. A transitional single row inside the taller
+// frame is still a grid. A settled single row uses Windows' own controls.
+int VisibleTrayRows(int rows, int pending, double surface, double rowHeight) {
+    if (pending > 0) rows = std::min(rows, pending);
+    // Physical rounding at fractional scale (e.g. 3 x 45 at 125%) and
+    // a one-pixel edge can both shorten the reported surface. Allow two
+    // DIPs, well below a single row even at the minimum setting of 24.
+    while (rows > 1 && surface + 2.0 < rows * rowHeight) --rows;
+    return rows;
+}
+
+// Place app icons, auxiliary stacks and the Quick Settings strip in tab
+// order. Each Windows-owned stack stays on one row. With no holes around
+// the clock, advancing a single cursor also avoids a scan per icon.
+template<class Items>
+int PlaceTrayRuns(Items& items, int rows) {
+    if (rows < 1 || items.empty()) return 0;
+    int total = 0, widest = 1;
+    for (auto const& item : items) {
+        if (item.span < 1 || item.span > 4096 - total) return 0;
+        total += item.span;
+        widest = std::max(widest, item.span);
+    }
+    int first = std::max(widest, 1 + (total - 1) / rows);
+    for (int columns = first; columns <= total; ++columns) {
+        int row = 0, column = 0;
+        for (auto& item : items) {
+            if (column + item.span > columns) {
+                column = 0;
+                if (++row == rows) break;
+            }
+            item.row = row;
+            item.column = column;
+            column += item.span;
+        }
+        if (row < rows) return columns;
+    }
+    return 0;
+}
+
 } // namespace RowGeometry
 
 #ifndef ANDKON_GEOMETRY_TEST
@@ -236,6 +300,8 @@ bool VisibleEdge(const Bounds& bar, const Bounds& monitor, int grip,
 #include <winrt/Windows.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
+#include <winrt/Windows.Devices.Input.h>
+#include <winrt/Windows.UI.Input.h>
 #include <winrt/Windows.UI.Xaml.Markup.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
@@ -276,6 +342,8 @@ struct {
     // stay on one line, and the icons and clock are one row tall (false) or
     // as tall as the taskbar.
     std::atomic<bool> trayWrap;
+    std::atomic<bool> integrateSystemIcons;
+    std::atomic<bool> directStatusClicks;
     // The same choice for the buttons of the Separate System Tray Icons mod.
     std::atomic<bool> trayExtraWrap;
     // The shared grid also uses the free rows above and below the clock.
@@ -526,6 +594,8 @@ void LoadSettings() {
     g_settings.classicSearch = Wh_GetIntSetting(L"ClassicSearch") != 0;
     g_settings.fitSearch = Wh_GetIntSetting(L"FitSearch") != 0;
     g_settings.showAllTrayIcons = Wh_GetIntSetting(L"ShowAllTrayIcons") != 0;
+    g_settings.integrateSystemIcons = Wh_GetIntSetting(L"IntegrateSystemIcons") != 0;
+    g_settings.directStatusClicks = Wh_GetIntSetting(L"DirectStatusClicks") != 0;
     g_settings.trayWrap =
         wcscmp(WindhawkUtils::StringSetting::make(L"TrayIconLayout"),
                L"line") != 0;
@@ -857,7 +927,7 @@ struct TrackedElement {
     winrt::event_token previewKeyToken{};
     winrt::event_token gettingFocusToken{};
     // TrayItems only: the tray row that has the key and focus handlers for
-    // the stacked buttons of the Separate System Tray Icons mod.
+    // the shared notification grid or stacked third-party buttons.
     winrt::weak_ref<wux::FrameworkElement> extraRow;
     winrt::event_token extraKeyToken{};
     winrt::event_token extraFocusToken{};
@@ -995,7 +1065,14 @@ struct Part {
         }
         localNull = !saved;
         mask = wuxm::RectangleGeometry();
-        mask.Rect({0, 0, 0, 0});
+        // XAML can retain the previous insets after removing the clip.
+        // Reusing them can leave a new composition clip fully open. Keep
+        // the rectangle outside the part and vary its origin on each hide.
+        static thread_local uint32_t nextMask = GetTickCount();
+        const uint32_t id = ++nextMask;
+        const float x = -16.f - (id & 0xffffu) / 64.f;
+        const float y = -16.f - (id >> 16) / 64.f;
+        mask.Rect({x, y, 1, 1});
         part.Clip(mask);
         return true;
     }
@@ -1241,6 +1318,23 @@ void Update(InstanceHandle handle, bool animate = false) noexcept {
     b->busy = false;
 }
 
+// ItemsRepeater can reuse a visible app panel after the slot briefly
+// moved out of range. The panel itself can still report IsLoaded=false
+// even after its button and running indicator are loaded in the same tree.
+bool CanBind(Button& b, wuxc::Panel const& panel) {
+    if (panel.IsLoaded()) return true;
+    auto host = b.button.get();
+    if (!host || !host.IsLoaded() || panel.ActualWidth() <= 0 ||
+        panel.ActualHeight() <= 0 || panel.Visibility() != wux::Visibility::Visible ||
+        wuxm::VisualTreeHelper::GetParent(panel) != host) return false;
+    auto root = host.XamlRoot();
+    if (!root || panel.XamlRoot() != root) return false;
+    DiscoverParts(b, panel);
+    auto pill = b.pill.element.get();
+    return pill && pill.IsLoaded() && pill.XamlRoot() == root &&
+           wuxm::VisualTreeHelper::GetParent(pill) == panel;
+}
+
 void Bind(InstanceHandle handle) noexcept {
     auto it = buttons.find(handle);
     if (it == buttons.end() || g_unloading) {
@@ -1249,7 +1343,7 @@ void Bind(InstanceHandle handle) noexcept {
     auto b = it->second;
     try {
         auto panel = b->panel.get();
-        if (!panel || !panel.IsLoaded() || !g_settings.classicButtons) {
+        if (!panel || !g_settings.classicButtons || !CanBind(*b, panel)) {
             b->Reset();
             return;
         }
@@ -1321,7 +1415,7 @@ void SyncOne(InstanceHandle owner, Element const& host, uint64_t pass) {
             b->lastPass = pass;
             if (b->busy) return;
             if (!b->running.get() || !b->common.get()) {
-                if (panel.IsLoaded()) Bind(key);
+                Bind(key);
             } else if (b->needParts > 0 && b->needParts < 4) {
                 Update(key);
             }
@@ -1455,9 +1549,8 @@ void SetDoubleIfDifferent(wux::FrameworkElement const& element,
 // Free space kept between the last button of a row and the notification area.
 constexpr double kTrayGap = 8;
 
-// With more than one row the notification area, the clock and Show desktop
-// fill the whole taskbar height. The icons don't wrap, so the notification
-// area keeps the width it has at one row.
+// A tall taskbar gives the notification area the full frame height.
+// The notification layout controls how many rows the icons actually use.
 bool TrayFullHeightOn() {
     return !g_unloading && g_effectiveRows > 1 &&
            TargetFrameHeight() != kDefaultFrameHeight;
@@ -1628,6 +1721,8 @@ bool HasLocalValue(wux::DependencyObject const& element,
     auto local = element.ReadLocalValue(property);
     return local && local != wux::DependencyProperty::UnsetValue();
 }
+
+using RowGeometry::SameThickness;
 
 void PutBackLocalValue(wux::DependencyObject const& element,
                        wux::DependencyProperty const& property,
@@ -2039,10 +2134,61 @@ struct Face {
     wf::IInspectable savedMargin{nullptr};
     wux::Thickness inset{};
     bool extended = false, english = false;
+    wf::IInspectable savedText{nullptr};
     wux::CornerRadius originalRadius{};
-    ULONGLONG appliedAt = 0;
-    ULONGLONG windowStart = 0;
+    ULONGLONG appliedAt = 0, windowStart = 0;
     int retries = 0;
+    ULONGLONG textWindowEnd = 0, textDue = 0;
+    int textWrites = 0;
+    bool deferred = false;
+
+    // The prompt has no binding on the supported English template.
+    // Use the existing label before the frame is drawn. Scheduling a
+    // second animation for its text can leave the first frame blank.
+    void SetPrompt(Text const& label) {
+        if (label.Text() != L"Search") return;
+        auto value = label.ReadLocalValue(Text::TextProperty());
+        if (value && value != wux::DependencyProperty::UnsetValue()) {
+            auto p = value.try_as<wf::IPropertyValue>();
+            if (!p || p.Type() != wf::PropertyType::String || p.GetString() != L"Search")
+                return;
+        }
+        // Windows can reset the text and corners at different times.
+        // Restore the prompt immediately. Allow only one deferred pass
+        // if another writer repeatedly resets it during the same burst.
+        const auto now = GetTickCount64();
+        if (now >= textWindowEnd) {
+            if (now >= textWindowEnd + 1000) deferred = false;
+            textWindowEnd = now + 1000;
+            textWrites = 0;
+        }
+        if (textWrites >= 3) {
+            if (!deferred) {
+                deferred = true;
+                textDue = textWindowEnd;
+                Taskbars::Later(textDue - now);
+            }
+            return;
+        }
+        ++textWrites;
+        savedText = value;
+        label.Text(L"Type here to search");
+        english = true;
+    }
+
+    void RestorePrompt() {
+        textDue = 0;
+        if (!english) return;
+        if (auto label = prompt.get()) {
+            auto prop = Text::TextProperty();
+            auto value = label.ReadLocalValue(prop).try_as<wf::IPropertyValue>();
+            if (value && value.Type() == wf::PropertyType::String &&
+                value.GetString() == L"Type here to search")
+                PutBackLocalValue(label, prop, savedText);
+        }
+        english = false;
+        savedText = nullptr;
+    }
 
     // The native editor stays light on a light taskbar. On a dark
     // taskbar it follows the app palette. The launcher brush can be
@@ -2082,11 +2228,14 @@ struct Face {
                 PutBackLocalValue(g, prop, savedFill);
         } catch (...) {}
         try {
+            RestorePrompt();
+        } catch (...) {}
+        try {
             if (style) style.Stop();
         } catch (...) {}
         try {
             if (auto b = background.get()) {
-                if (extended && b.Margin() == inset)
+                if (extended && SameThickness(b.Margin(), inset))
                     PutBackLocalValue(b, Element::MarginProperty(), savedMargin);
             }
         } catch (...) {}
@@ -2140,13 +2289,13 @@ bool Use(RowLayout& layout, Element const& e) try {
         f->theme == panel.ActualTheme()) {
         f->RefreshPaint();
         const auto now = GetTickCount64();
-        // Search restores its template values on each dismissal. Only
-        // restart for the original resting shape or the default prompt.
-        // Other states, including the smaller focus corners, belong to Windows.
+        if (panel.ActualWidth() >= 200) f->SetPrompt(label);
+        else f->RestorePrompt();
+        // Restore only the original resting shape. Other states,
+        // including the smaller focus corners, belong to Windows.
         const auto radius = border.CornerRadius();
         const bool restored = radius != wux::CornerRadius{} && radius == f->originalRadius;
-        const bool resetText = f->english && label.Text() == L"Search";
-        if ((restored || resetText) && now - f->appliedAt >= 30) {
+        if (restored && now - f->appliedAt >= 30) {
             if (now - f->windowStart > 1000) {
                 f->windowStart = now;
                 f->retries = 0;
@@ -2180,26 +2329,18 @@ bool Use(RowLayout& layout, Element const& e) try {
     // overrides just the rendered value until Stop restores the base.
     using namespace wuxm::Animation;
     f->style = Storyboard{};
-    auto overrideValue = [&](Element const& target, wchar_t const* property,
-                             wf::IInspectable const& value) {
-        ObjectAnimationUsingKeyFrames animation;
-        animation.EnableDependentAnimation(true);
-        DiscreteObjectKeyFrame frame;
-        frame.KeyTime(KeyTime{});
-        frame.Value(value);
-        animation.KeyFrames().Append(frame);
-        Storyboard::SetTarget(animation, target);
-        Storyboard::SetTargetProperty(animation, property);
-        f->style.Children().Append(animation);
-    };
-    overrideValue(border, L"CornerRadius", winrt::box_value(wux::CornerRadius{}));
+    ObjectAnimationUsingKeyFrames animation;
+    animation.EnableDependentAnimation(true);
+    DiscreteObjectKeyFrame frame;
+    frame.KeyTime(KeyTime{});
+    frame.Value(winrt::box_value(wux::CornerRadius{}));
+    animation.KeyFrames().Append(frame);
+    Storyboard::SetTarget(animation, border);
+    Storyboard::SetTargetProperty(animation, L"CornerRadius");
+    f->style.Children().Append(animation);
     // Translate only the default English prompt and leave its accessible
     // name, the shell's localized strings and narrower layouts alone.
-    if (label.Text() == L"Search" && panel.ActualWidth() >= 200 &&
-        !IsBinding(label.ReadLocalValue(Text::TextProperty()))) {
-        f->english = true;
-        overrideValue(label, L"Text", winrt::box_value(L"Type here to search"));
-    }
+    if (panel.ActualWidth() >= 200) f->SetPrompt(label);
     f->originalRadius = border.CornerRadius();
     f->windowStart = f->appliedAt = GetTickCount64();
     f->style.Begin();
@@ -2953,10 +3094,23 @@ void ArrangeRows(TrackedElement& entry) {
         indent += item.slot.Width;
         ++leading;
     }
+    // Keep the prompt inside the visible surface while Explorer finishes
+    // a resize. Start and Task View already center in the same space.
+    double visibleHeight = fullHeight;
+    if (auto root = repeater.XamlRoot()) {
+        const double available = root.Size().Height;
+        if (available + 0.5 >= fullHeight) layout.firstPaintUntil = 0;
+        if (GetTickCount64() >= layout.firstPaintUntil) {
+            visibleHeight = std::clamp(available, rowHeight, fullHeight);
+        }
+    }
+    if (int pending = g_pendingHeightRows) {
+        visibleHeight = std::min(visibleHeight, pending * rowHeight);
+    }
     auto fullSearch = SearchFace::Update(layout, items, leading);
     g_selfSetting = true;
     for (auto const& item : items) {
-        SetOneRowHeight(layout, item.element, item.element == fullSearch ? fullHeight : rowHeight);
+        SetOneRowHeight(layout, item.element, item.element == fullSearch ? visibleHeight : rowHeight);
     }
     g_selfSetting = false;
 
@@ -3007,17 +3161,6 @@ void ArrangeRows(TrackedElement& entry) {
     const bool needButtons = g_settings.smoothLaunch || g_settings.classicButtons ||
                              layout.settleDue || layout.settleOnce;
     if (needButtons) live.reserve(placed.size());
-    double visibleHeight = fullHeight;
-    if (auto root = repeater.XamlRoot()) {
-        const double available = root.Size().Height;
-        if (available + 0.5 >= fullHeight) layout.firstPaintUntil = 0;
-        if (GetTickCount64() >= layout.firstPaintUntil) {
-            visibleHeight = std::clamp(available, rowHeight, fullHeight);
-        }
-    }
-    if (int pending = g_pendingHeightRows) {
-        visibleHeight = std::min(visibleHeight, pending * rowHeight);
-    }
     for (size_t i = 0; i < placed.size(); ++i) {
         auto const& p = placed[i];
         double dx = blockStart + p.x - p.slotX;
@@ -3052,6 +3195,22 @@ void ArrangeRows(TrackedElement& entry) {
     const double wantedRight = packing.RightMargin(
         firstRowExtra, pendingRows == 1 || KeepCompact(entry.handle));
     wux::Thickness margin = repeater.Margin();
+    // On growth the tray can still be using its one-row width. Expanding
+    // the app list against that temporary width makes Windows reload
+    // desktop icons while the tray is also changing its column count.
+    // Keep arranging the visible buttons, but leave the first widening
+    // to the next layout at full height. The existing settle pass also
+    // retries with settleDue cleared, even if the host stays undersized.
+    const bool firstGrowth = !pendingRows && margin.Right == 0 && wantedRight < 0 &&
+                             g_settings.trayWrap && g_settings.integrateSystemIcons &&
+                             TrayFullHeightOn();
+    if (firstGrowth && layout.settleDue && GetTickCount64() < layout.settleDue) {
+        auto root = repeater.XamlRoot();
+        if (root && RowGeometry::VisibleTrayRows(
+                        rows, 0, root.Size().Height, g_settings.rowHeight) < rows) {
+            return;
+        }
+    }
     // A wider list lets Windows widen some buttons, and then one of them may
     // no longer fit its row, which asks for a narrower list again. Seen with
     // 40 windows at 3 rows: the two layouts took turns until the pause below
@@ -3106,6 +3265,17 @@ void ArrangeRows(TrackedElement& entry) {
                    margin.Right, wantedRight, rowWidth, packing.gaps,
                    firstRowExtra, items.size(), widest,
                    items.empty() ? 0.0 : items[0].slot.X, perRow[rows]);
+            // The last settle pass can itself be the first chance to
+            // widen. Windows moves the buttons on a later layout. Give
+            // those changes the same short settling period as other slot
+            // changes, bounded by the original resize deadline.
+            if (firstGrowth && now < layout.reflowLimit) {
+                const auto until = std::min(layout.reflowLimit, now + 250);
+                if (until > layout.reflowUntil) {
+                    layout.settleDue = layout.reflowUntil = until;
+                    Taskbars::Later(until - now);
+                }
+            }
             margin.Right = wantedRight;
             g_selfSetting = true;
             repeater.Margin(margin);
@@ -3216,9 +3386,540 @@ void TrackTrayAncestors(wux::FrameworkElement const& element) {
     }
 }
 
+// Leave the network, sound and power controls in their original ItemsPresenter.
+// No network lookups, replacement glyphs or duplicate accessibility peers.
+namespace StatusItems {
+using Element = wux::FrameworkElement;
+using Panel = wuxc::StackPanel;
+using Tree = wuxm::VisualTreeHelper;
+
+struct Parts {
+    Element button{nullptr};
+    Element plate{nullptr};
+    Panel panel{nullptr};
+    std::vector<Element> slots;
+
+    // Match controls by role. Don't search the contents of
+    // an icon (the battery, for example, has a StackPanel of its own).
+    bool Walk(Element const& parent, int depth) {
+        if (depth == 0) return false;
+        const int count = Tree::GetChildrenCount(parent);
+        for (int i = 0; i < count; ++i) {
+            auto e = Tree::GetChild(parent, i).try_as<Element>();
+            if (!e || e.Visibility() != wux::Visibility::Visible) continue;
+            if (e.Name() == L"BackgroundBorder" && e.try_as<wuxc::Border>()) {
+                if (plate) return false;
+                plate = e;
+            } else if (auto p = e.try_as<Panel>()) {
+                if (panel || p.Orientation() != wuxc::Orientation::Horizontal ||
+                    !parent.try_as<wuxc::ItemsPresenter>()) return false;
+                panel = p;
+            } else if (!Walk(e, depth - 1)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool Read(Element const& group, double cell) {
+        button = group;
+        if (!Walk(button, 8) || !panel || !plate) return false;
+        const int count = Tree::GetChildrenCount(panel);
+        if (count < 2 || count > 3) return false;
+        for (int i = 0; i < count; ++i) {
+            auto holder = Tree::GetChild(panel, i).try_as<wuxc::ContentPresenter>();
+            if (!holder || holder.Visibility() != wux::Visibility::Visible ||
+                !holder.IsHitTestVisible() || !std::isnan(holder.Width()) ||
+                holder.MaxWidth() < cell || Tree::GetChildrenCount(holder) != 1) {
+                return false;
+            }
+            auto icon = Tree::GetChild(holder, 0).try_as<wuxc::Control>();
+            if (!icon || icon.Visibility() != wux::Visibility::Visible ||
+                ClassNameOf(icon) != L"SystemTray.IconView" ||
+                !icon.IsHitTestVisible() || !icon.IsTabStop()) return false;
+            slots.push_back(holder);
+        }
+        return true;
+    }
+};
+
+// Crop only the native hover plate to the current mouse target. The shell
+// keeps its own hover / pressed brushes, corner radii, keyboard focus and UIA.
+bool StatusPanelActive();
+struct Highlight : std::enable_shared_from_this<Highlight> {
+    winrt::weak_ref<Element> group;
+    winrt::weak_ref<Element> border;
+    winrt::weak_ref<Element> current;
+    wf::IInspectable saved{nullptr};
+    wux::Thickness applied{};
+    bool owned = false;
+    double lastWidth = 0;
+    winrt::Windows::System::DispatcherQueueTimer fade{nullptr};
+    winrt::event_token tick{};
+    ULONGLONG restoreAfter = 0;
+
+    ~Highlight() {
+        if (!fade) return;
+        try {
+            fade.Stop();
+            if (tick) fade.Tick(tick);
+        } catch (...) { g_detachUncertain = true; }
+    }
+
+    // Explorer fades the old plate for a few frames. Wait for the fade
+    // before restoring the full plate for the next keyboard invocation.
+    void Leave() {
+        if (!owned) return;
+        if (!fade) {
+            auto queue = winrt::Windows::System::DispatcherQueue::GetForCurrentThread();
+            if (!queue) return;
+            fade = queue.CreateTimer();
+            fade.IsRepeating(false);
+            tick = fade.Tick([weak = weak_from_this()](auto&&, auto&&) {
+                if (g_unloading) return;
+                TrackingPass pass;
+                auto h = weak.lock();
+                if (!h || !h->restoreAfter || GetTickCount64() < h->restoreAfter)
+                    return;
+                // A mouse-opened panel should keep the clicked cell lit
+                // until it is dismissed. It can outlive the pointer exit.
+                if (StatusPanelActive()) {
+                    try {
+                        h->fade.Interval(std::chrono::milliseconds(400));
+                        h->fade.Start();
+                        return;
+                    } catch (...) {}
+                }
+                h->Restore();
+            });
+        }
+        restoreAfter = GetTickCount64() + 125;
+        fade.Stop();
+        fade.Interval(std::chrono::milliseconds(150));
+        fade.Start();
+    }
+
+    void Restore() noexcept {
+        restoreAfter = 0;
+        if (!std::exchange(owned, false)) return;
+        current = nullptr;
+        try {
+            if (auto e = border.get(); e && SameThickness(e.Margin(), applied) &&
+                !IsBinding(e.ReadLocalValue(Element::MarginProperty()))) {
+                PutBackLocalValue(e, Element::MarginProperty(), saved);
+            }
+        } catch (...) {}
+        saved = nullptr;
+    }
+
+    void Enter(Element const& item) {
+        restoreAfter = 0;
+        auto b = border.get();
+        auto root = group.get();
+        if (!b || !root || !item || current.get() == item) return;
+        Restore();
+        auto m = b.Margin();
+        auto old = b.ReadLocalValue(Element::MarginProperty());
+        if (IsBinding(old) || m.Left != 0 || m.Right != 0) return;
+        const auto x = item.TransformToVisual(root).TransformPoint({0,0}).X;
+        const double end = x + item.ActualWidth();
+        if (x < -1 || end > root.ActualWidth() + 1 || end - x < 4) return;
+        saved = old;
+        lastWidth = root.ActualWidth();
+        applied = {std::max(0.0, double(x)), m.Top,
+                   std::max(0.0, root.ActualWidth() - end), m.Bottom};
+        current = winrt::make_weak(item);
+        owned = true;
+        b.Margin(applied);
+    }
+};
+
+// Match only the active layer of a known stock icon. Never use its position
+// in the row, its localized accessible name, tooltip or device description.
+enum class Destination { None, Wifi, Sound };
+Destination Resolve(Element const& root, int depth = 0, bool base = false) {
+    if (!root || depth > 8 || root.Visibility() != wux::Visibility::Visible)
+        return Destination::None;
+    if (base && root.Name() == L"InnerTextBlock") {
+        if (auto text = root.try_as<wuxc::TextBlock>()) {
+            // Segoe Fluent Icons  MobWifi1..4, Volume0..3 and Mute.
+            auto glyph = text.Text();
+            if (glyph.size() == 1) {
+                auto ch = glyph[0];
+                if (ch >= 0xec3c && ch <= 0xec3f) return Destination::Wifi;
+                if ((ch >= 0xe992 && ch <= 0xe995) || ch == 0xe74f)
+                    return Destination::Sound;
+            }
+        }
+    }
+    base = base || (root.Name() == L"Base" &&
+                    ClassNameOf(root) == L"SystemTray.AdaptiveTextBlock");
+    int count = Tree::GetChildrenCount(root);
+    for (int i = 0; i < count; ++i) {
+        auto child = Tree::GetChild(root, i).try_as<Element>();
+        auto dest = Resolve(child, depth + 1, base);
+        if (dest != Destination::None) return dest;
+    }
+    return Destination::None;
+}
+
+// The shell toggles the active flyout. Asking it to open the Wi-Fi URI
+// again would otherwise close the list and immediately reopen it.
+bool StatusPanelActive() {
+    wchar_t name[64];
+    HWND window = GetForegroundWindow();
+    return window && GetClassNameW(window, name, ARRAYSIZE(name)) &&
+           wcscmp(name, L"ControlCenterWindow") == 0;
+}
+
+struct DirectTap {
+    winrt::weak_ref<Element> source;
+    winrt::weak_ref<Element> cell;
+    winrt::event_token pressed{}, released{}, tapped{};
+    unsigned pointer = 0;
+    ULONGLONG ready = 0;
+    Destination armed = Destination::None;
+
+    void Sample(Element const& sender, wux::Input::PointerRoutedEventArgs const& a,
+                bool down) {
+        using Device = winrt::Windows::Devices::Input::PointerDeviceType;
+        using Update = winrt::Windows::UI::Input::PointerUpdateKind;
+        auto previous = std::exchange(pointer, 0u);
+        ready = 0;
+        if (a.Handled() || !sender || !g_settings.directStatusClicks ||
+            a.Pointer().PointerDeviceType() != Device::Mouse ||
+            a.KeyModifiers() != winrt::Windows::System::VirtualKeyModifiers::None)
+            return;
+        auto point = a.GetCurrentPoint(sender);
+        auto pos = point.Position();
+        if (pos.X < 0 || pos.X >= sender.ActualWidth() ||
+            pos.Y < 0 || pos.Y >= sender.ActualHeight()) return;
+        auto kind = point.Properties().PointerUpdateKind();
+        if (down && kind == Update::LeftButtonPressed && !StatusPanelActive()) {
+            armed = Resolve(source.get());
+            if (armed != Destination::None) pointer = a.Pointer().PointerId();
+        } else if (!down && previous && previous == a.Pointer().PointerId() &&
+                   kind == Update::LeftButtonReleased) {
+            ready = GetTickCount64();
+        }
+    }
+
+    void Invoke(Element const& sender, wux::Input::TappedRoutedEventArgs const& a) {
+        auto ended = std::exchange(ready, 0ull);
+        if (!ended || GetTickCount64() - ended > 250 || a.Handled() ||
+            !g_settings.directStatusClicks || g_effectiveRows <= 1 ||
+            a.PointerDeviceType() !=
+                winrt::Windows::Devices::Input::PointerDeviceType::Mouse) return;
+        auto destination = Resolve(sender);
+        if (destination == Destination::None || destination != armed ||
+            StatusPanelActive()) return;
+        // These fixed shell protocols can disappear on a future Windows build.
+        // Check the registered URL marker before asking the shell to launch.
+        const bool wifi = destination == Destination::Wifi;
+        if (RegGetValueW(HKEY_CLASSES_ROOT,
+                         wifi ? L"ms-availablenetworks" : L"ms-controlcenter",
+                         L"URL Protocol", RRF_RT_REG_SZ, nullptr,
+                         nullptr, nullptr) != ERROR_SUCCESS) return;
+        SHELLEXECUTEINFOW shell{sizeof(shell)};
+        shell.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_ASYNCOK;
+        shell.lpFile = wifi ? L"ms-availablenetworks:" : L"ms-controlcenter:volume";
+        shell.nShow = SW_SHOWNORMAL;
+        if (ShellExecuteExW(&shell)) a.Handled(true);
+    }
+
+    void Detach() noexcept {
+        try {
+            if (auto e = cell.get()) {
+                if (pressed) e.PointerPressed(pressed);
+                if (released) e.PointerReleased(released);
+            }
+            if (auto e = source.get(); e && tapped) e.Tapped(tapped);
+        } catch (...) { g_detachUncertain = true; }
+        cell = source = nullptr;
+    }
+
+    static wuxc::Grid Target(Element const& holder) {
+        if (!holder || Tree::GetChildrenCount(holder) != 1) return nullptr;
+        auto view = Tree::GetChild(holder, 0);
+        if (Tree::GetChildrenCount(view) != 1) return nullptr;
+        auto target = Tree::GetChild(view, 0).try_as<wuxc::Grid>();
+        if (!target || target.Name() != L"ContainerGrid") return nullptr;
+        return target;
+    }
+
+    // A visual template can arrive late or be replaced without disturbing
+    // its presenter. Drop the old tap, including any incomplete press.
+    static void Sync(Element const& holder, std::shared_ptr<DirectTap>& hook) {
+        auto target = Target(holder);
+        if (hook) {
+            if (target && hook->source.get() == target) return;
+            hook->Detach();
+            hook.reset();
+        }
+        if (!target) return;
+        hook = std::make_shared<DirectTap>();
+        hook->source = winrt::make_weak(target.as<Element>());
+        hook->cell = winrt::make_weak(holder);
+        std::weak_ptr<DirectTap> weak = hook;
+        auto sample = [weak](bool down) {
+            return [weak, down](wf::IInspectable const& sender,
+                                wux::Input::PointerRoutedEventArgs const& args) {
+                if (g_unloading) return;
+                TrackingPass pass;
+                try {
+                    if (auto h = weak.lock())
+                        h->Sample(sender.try_as<Element>(), args, down);
+                } catch (...) {}
+            };
+        };
+        // The native IconView captures the mouse. Its presenter sees both
+        // edges. Only the content sees the tap before IconView consumes it.
+        hook->pressed = holder.PointerPressed(sample(true));
+        hook->released = holder.PointerReleased(sample(false));
+        hook->tapped = target.Tapped(
+            [weak](wf::IInspectable const& sender,
+                   wux::Input::TappedRoutedEventArgs const& args) {
+                if (g_unloading) return;
+                TrackingPass pass;
+                try {
+                    if (auto h = weak.lock())
+                        h->Invoke(sender.try_as<Element>(), args);
+                } catch (...) {}
+            });
+    }
+};
+
+// The shell resets the panel's spacing after sign-in. Leave those properties
+// alone. Offset each presenter's leading gap and the two outside insets.
+struct Run {
+    struct Slot {
+        winrt::weak_ref<Element> element;
+        wux::Thickness margin;
+        winrt::event_token enter{};
+        std::shared_ptr<DirectTap> direct;
+    };
+    std::vector<Slot> slots;
+    winrt::weak_ref<Panel> conflict;
+    double width = 0;
+
+    std::shared_ptr<Highlight> hover;
+    bool directEnabled = false;
+    winrt::event_token canceled{}, exited{};
+
+    void Unhook() noexcept {
+        if (!hover) return;
+        hover->Restore();
+        auto group = hover->group.get();
+        hover.reset();
+        for (auto& slot : slots) {
+            if (slot.direct) slot.direct->Detach();
+            if (auto e = slot.element.get()) {
+                try {
+                    if (slot.enter) e.PointerEntered(slot.enter);
+                } catch (...) { g_detachUncertain = true; }
+            }
+        }
+        try {
+            if (group && canceled) group.PointerCanceled(canceled);
+            if (group && exited) group.PointerExited(exited);
+        } catch (...) { g_detachUncertain = true; }
+        canceled = exited = {};
+    }
+
+    void Hook(Parts const& parts) {
+        directEnabled = g_settings.directStatusClicks;
+        hover = std::make_shared<Highlight>();
+        hover->group = winrt::make_weak(parts.button);
+        hover->border = winrt::make_weak(parts.plate);
+        std::weak_ptr<Highlight> weak = hover;
+        auto stop = [weak](wf::IInspectable const&,
+                           wux::Input::PointerRoutedEventArgs const&) {
+            if (g_unloading) return;
+            TrackingPass pass;
+            if (auto h = weak.lock()) h->Restore();
+        };
+        auto enter = [weak](wf::IInspectable const& sender,
+                            wux::Input::PointerRoutedEventArgs const& args) {
+            if (g_unloading) return;
+            TrackingPass pass;
+            try {
+                auto h = weak.lock();
+                if (!h) return;
+                // Keep the same crop through Explorer's fade on exit. Widening
+                // it on exit or mouse release briefly lights all three icons.
+                if (args.Pointer().PointerDeviceType() ==
+                    winrt::Windows::Devices::Input::PointerDeviceType::Mouse) {
+                    h->Enter(sender.try_as<Element>());
+                } else {
+                    h->Restore();
+                }
+            } catch (...) {}
+        };
+        for (auto& slot : slots) {
+            if (auto e = slot.element.get()) {
+                slot.enter = e.PointerEntered(enter);
+                if (directEnabled) DirectTap::Sync(e, slot.direct);
+            }
+        }
+        canceled = parts.button.PointerCanceled(stop);
+        exited = parts.button.PointerExited(
+            [weak](wf::IInspectable const&, wux::Input::PointerRoutedEventArgs const&) {
+                if (g_unloading) return;
+                TrackingPass pass;
+                try {
+                    if (auto h = weak.lock()) h->Leave();
+                } catch (...) {}
+            });
+    }
+
+    void Clear() noexcept {
+        Unhook();
+        for (auto& slot : slots) {
+            try {
+                if (auto e = slot.element.get()) {
+                    if (SameThickness(e.Margin(), slot.margin) &&
+                        !IsBinding(e.ReadLocalValue(Element::MarginProperty())))
+                        e.ClearValue(Element::MarginProperty());
+                    if (e.MinWidth() == width &&
+                        !IsBinding(e.ReadLocalValue(Element::MinWidthProperty())))
+                        e.ClearValue(Element::MinWidthProperty());
+                }
+            } catch (...) {}
+        }
+        slots.clear();
+        width = 0;
+    }
+
+    wux::Thickness Offset(Parts const& parts, size_t i) const {
+        const auto pad = parts.panel.Padding();
+        const auto gap = parts.panel.Spacing();
+        return {i ? -gap : -pad.Left, 0,
+                i + 1 == parts.slots.size() ? -pad.Right : 0, 0};
+    }
+
+    bool Ready(Parts const& parts, double cell) {
+        if (!parts.panel || conflict.get() == parts.panel) return false;
+        const auto pad = parts.panel.Padding();
+        const auto gap = parts.panel.Spacing();
+        if (gap < 0 || gap >= cell / 2 || pad.Left < 0 || pad.Right < 0 ||
+            pad.Left >= cell / 2 || pad.Right >= cell / 2) return false;
+        for (auto const& e : parts.slots) {
+            auto it = std::find_if(slots.begin(), slots.end(),
+                [&](auto const& slot) { return slot.element.get() == e; });
+            if (it != slots.end()) {
+                if (IsBinding(e.ReadLocalValue(Element::MarginProperty())) ||
+                    IsBinding(e.ReadLocalValue(Element::MinWidthProperty())) ||
+                    e.MinWidth() != width || !SameThickness(e.Margin(), it->margin)) {
+                    Wh_Log(L"System icon layout changed externally, restoring the tray");
+                    conflict = winrt::make_weak(parts.panel);
+                    return false;
+                }
+            } else if (e.MinWidth() != 0 || e.Margin() != wux::Thickness{} ||
+                       e.ReadLocalValue(Element::MinWidthProperty()) !=
+                           wux::DependencyProperty::UnsetValue() ||
+                       e.ReadLocalValue(Element::MarginProperty()) !=
+                           wux::DependencyProperty::UnsetValue()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    bool Apply(Parts const& parts, double cell, bool& changed) {
+        if (!parts.panel) {
+            Clear();
+            return true;
+        }
+        bool same = width == cell && slots.size() == parts.slots.size();
+        for (size_t i = 0; same && i < slots.size(); ++i) {
+            same = slots[i].element.get() == parts.slots[i] &&
+                   SameThickness(slots[i].margin, Offset(parts, i));
+        }
+        if (same && directEnabled == g_settings.directStatusClicks &&
+            hover && hover->group.get() == parts.button &&
+            hover->border.get() == parts.plate) {
+            if (directEnabled) {
+                try {
+                    for (size_t i = 0; i < slots.size(); ++i)
+                        DirectTap::Sync(parts.slots[i], slots[i].direct);
+                } catch (...) {
+                    conflict = winrt::make_weak(parts.panel);
+                    Clear();
+                    return false;
+                }
+            }
+            if (hover->owned &&
+                std::abs(hover->lastWidth - parts.button.ActualWidth()) > 0.5) {
+                auto item = hover->current.get();
+                hover->Restore();
+                if (item) hover->Enter(item);
+            }
+            return true;
+        }
+        Clear();
+        width = cell;
+        try {
+            for (size_t i = 0; i < parts.slots.size(); ++i) {
+                auto const& e = parts.slots[i];
+                auto m = Offset(parts, i);
+                slots.push_back({winrt::make_weak(e), m});
+                // A minimum leaves room for the optional battery text.
+                e.MinWidth(cell);
+                e.Margin(m);
+            }
+            Hook(parts);
+            changed = true;
+        } catch (...) {
+            conflict = winrt::make_weak(parts.panel);
+            Clear();
+            return false;
+        }
+        return true;
+    }
+};
+} // namespace StatusItems
+
 // The tray heights, margins, keyboard navigation and layout loop breaker
 // belong to one specific notification area, never to the dispatcher.
 struct TrayLayout {
+    StatusItems::Run systemRun;
+    wuxc::ItemsPanelTemplate wrapTemplate{nullptr};
+    int templateColumns{};
+
+    // Windows can add a chevron for the duration of a tray icon drag.
+    // Replacing the panel then destroys the drag source. Adjust only our
+    // own grid, and leave an unfamiliar panel alone on a verification pass.
+    enum class GridUpdate { Unchanged, Adjusted, Rebuild };
+
+    GridUpdate SetGridColumns(wuxc::ItemsControl const& list, int previous,
+                              int columns, int width, int height) noexcept {
+        const auto fallback = previous == columns ? GridUpdate::Unchanged
+                                                  : GridUpdate::Rebuild;
+        // A new panel made from our template starts at its original column
+        // count. Recheck the live value while it differs from the template.
+        if (previous == columns && templateColumns == columns) {
+            return GridUpdate::Unchanged;
+        }
+        try {
+            if (!wrapTemplate || list.ItemsPanel() != wrapTemplate) return fallback;
+            auto root = list.ItemsPanelRoot();
+            auto grid = root ? root.try_as<wuxc::WrapGrid>() : nullptr;
+            if (!grid || grid.ItemWidth() != width || grid.ItemHeight() != height ||
+                grid.Orientation() != wuxc::Orientation::Horizontal) {
+                return fallback;
+            }
+            int live = grid.MaximumRowsOrColumns();
+            if (live != previous && live != templateColumns) return fallback;
+            if (live != columns) {
+                grid.MaximumRowsOrColumns(columns);
+                return GridUpdate::Adjusted;
+            }
+            return GridUpdate::Unchanged;
+        } catch (...) {
+            return fallback;
+        }
+    }
+
     int lastStackShape = 0;
     int lastGridShape = 0;
 
@@ -3376,8 +4077,8 @@ struct TrayLayout {
     // this name prefix when it updates or removes them. So they stay where they
     // are, and the mod only changes their margins to stack them.
     bool IsSeparateTrayButton(wux::FrameworkElement const& element) {
-        std::wstring_view name = element.Name();
-        return name.starts_with(L"SeparateQuickSettingsXaml");
+        auto name = element.Name();
+        return std::wstring_view(name).starts_with(L"SeparateQuickSettingsXaml");
     }
 
     // A stacked button, with the margin it had before and the one the mod set.
@@ -3391,7 +4092,7 @@ struct TrayLayout {
         int rebases = 0;
     };
     std::vector<StackedButton> stackedButtons{};
-    // The notification area icons and those buttons share one grid.
+    // The notification icons and system buttons share one grid.
     bool trayGrid{};
 
     // Margins that change again on every layout pass end explorer with XAML's
@@ -3442,12 +4143,6 @@ struct TrayLayout {
         return nullptr;
     }
 
-    bool SameThickness(wux::Thickness const& a, wux::Thickness const& b) {
-        return std::abs(a.Left - b.Left) < 0.01 && std::abs(a.Top - b.Top) < 0.01 &&
-               std::abs(a.Right - b.Right) < 0.01 &&
-               std::abs(a.Bottom - b.Bottom) < 0.01;
-    }
-
     void PutBackStackedButton(StackedButton const& button) {
         try {
             auto element = button.element.get();
@@ -3463,13 +4158,14 @@ struct TrayLayout {
     }
 
     void ClearStackedButtons() {
+        systemRun.Clear();
         trayGrid = false;
         if (stackedButtons.empty()) {
             return;
         }
         auto old = std::exchange(stackedButtons, {});
         for (auto const& button : old) PutBackStackedButton(button);
-        Wh_Log(L"Separate tray buttons back on one line");
+        Wh_Log(L"Restored notification area margins");
     }
 
     // The shown buttons of the other mod in tray order. Empty when there are none,
@@ -3518,6 +4214,16 @@ struct TrayLayout {
     // The element's width, as it was last used unless it really changed.
     double NaturalWidth(wux::FrameworkElement const& element) {
         double width = element.ActualWidth();
+        // A negative trailing margin can stretch an empty stack to its old
+        // width. Measure the content so removing a temporary icon frees space.
+        if (ClassNameOf(element) == L"SystemTray.Stack" &&
+            wuxm::VisualTreeHelper::GetChildrenCount(element) == 1) {
+            auto content = wuxm::VisualTreeHelper::GetChild(element, 0)
+                               .try_as<wux::FrameworkElement>();
+            if (content && content.Name() == L"Content") {
+                width = content.DesiredSize().Width;
+            }
+        }
         StackedButton* known = FindStackedButton(element);
         if (known && known->width > 0 &&
             std::abs(width - known->width) <= kWidthSlack) {
@@ -3703,6 +4409,7 @@ struct TrayLayout {
         int columns = 0;
         int extra = 0;
         std::vector<bool> freeRows;
+        StatusItems::Parts status;
     };
 
     // Puts the items in order, each in the first free run of cells that holds it,
@@ -3793,8 +4500,8 @@ struct TrayLayout {
 
     // Lists everything left of the clock in tray order: the chevron, each
     // notification area icon, the language and other system items, and the buttons
-    // of the Separate System Tray Icons mod. Only with that mod on and both it and
-    // the icons filling two or more rows. False when there's no shared grid.
+    // of the Separate System Tray Icons mod or the native Quick Settings run.
+    // Unknown controls retain their own layout. Never combine both strategies.
     bool PlanTrayGrid(wux::FrameworkElement const& iconList,
                       double cellWidth,
                       std::vector<GridItem>& items,
@@ -3804,7 +4511,7 @@ struct TrayLayout {
         int rows = g_effectiveRows;
         if (rows < 2 || cellWidth <= 0 || !TrayFullHeightOn() ||
             !g_settings.multirowLayout || !g_settings.trayWrap ||
-            !g_settings.trayExtraWrap) {
+            (!g_settings.trayExtraWrap && !g_settings.integrateSystemIcons)) {
             return false;
         }
         auto itemsRow = FindTrayItemsRow(iconList);
@@ -3812,6 +4519,8 @@ struct TrayLayout {
             return false;
         }
         bool otherMod = false;
+        bool standard = true;
+        wux::FrameworkElement quick{nullptr};
         bool list = false;
         wux::FrameworkElement clock{nullptr};
         int count = wuxm::VisualTreeHelper::GetChildrenCount(itemsRow);
@@ -3857,19 +4566,60 @@ struct TrayLayout {
             if (!GetBaseMargin(child, base)) {
                 return false;
             }
+            const double measured = NaturalWidth(child);
+            if (!(measured > 0)) continue;
             otherMod = otherMod || IsSeparateTrayButton(child);
-            double width = NaturalWidth(child) + base.Left + base.Right;
+            if (name == L"ControlCenterButton" && !quick &&
+                ClassNameOf(child) == L"SystemTray.OmniButton") {
+                quick = child;
+            } else if (name != L"NotifyIconStack" && name != L"MainStack" &&
+                       name != L"NonActivatableStack") {
+                standard = false;
+            }
+            double width = measured + base.Left + base.Right;
             // 2 spare pixels, so rounding doesn't cost a cell.
             int span = std::max(
                 1, static_cast<int>(std::ceil((width - 2) / cellWidth)));
             items.push_back({child, false, span});
         }
         // The last item of the tray row carries the width of the grid.
-        if (!otherMod || !list || items.empty() || items.back().icon) {
+        if (!list || items.empty() || items.back().icon) {
             return false;
         }
-        FindRoomAroundClock(itemsRow, clock, rows, cellWidth, shape);
-        PackGrid(items, rows, shape);
+        if (otherMod) {
+            if (!g_settings.trayExtraWrap) {
+                return false;
+            }
+            FindRoomAroundClock(itemsRow, clock, rows, cellWidth, shape);
+            PackGrid(items, rows, shape);
+        } else {
+            auto strip = itemsRow.try_as<wuxc::StackPanel>();
+            if (!g_settings.integrateSystemIcons || !standard || !quick ||
+                quick != items.back().element || !clock ||
+                !strip || strip.Orientation() != wuxc::Orientation::Horizontal ||
+                strip.Spacing() != 0 ||
+                itemsRow.FlowDirection() != wux::FlowDirection::LeftToRight) {
+                return false;
+            }
+            HIGHCONTRASTW contrast{sizeof(contrast)};
+            if (!SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast),
+                                       &contrast, 0) ||
+                (contrast.dwFlags & HCF_HIGHCONTRASTON) ||
+                !shape.status.Read(quick, cellWidth) ||
+                !systemRun.Ready(shape.status, cellWidth)) {
+                return false;
+            }
+            // The panel may still have its original padding on this pass.
+            auto& tail = items.back();
+            tail.span = std::max(tail.span, static_cast<int>(shape.status.slots.size()));
+            const auto root = iconList.XamlRoot();
+            if (root) {
+                rows = RowGeometry::VisibleTrayRows(
+                    rows, g_pendingHeightRows, root.Size().Height, g_settings.rowHeight);
+            }
+            shape.columns = RowGeometry::PlaceTrayRuns(items, rows);
+            if (!shape.columns) return false;
+        }
         return true;
     }
 
@@ -3922,6 +4672,8 @@ struct TrayLayout {
             keep.push_back(item.element);
             usedRows = std::max(usedRows, item.row + 1);
         }
+        bool cellsChanged = false;
+        if (!systemRun.Apply(shape.status, cellWidth, cellsChanged)) return false;
         ForgetOtherStacked(keep);
 
         int rows = g_effectiveRows;
@@ -3932,7 +4684,8 @@ struct TrayLayout {
         double listWidth = ListColumns(shape) * cellWidth;
         // The rows above and below the clock only line up with the grid when the
         // grid keeps all the rows.
-        if (shape.extra > 0) {
+        if (shape.extra > 0 || shape.status.panel) {
+            // Keep sparse native rows on the same boundaries as the apps.
             usedRows = rows;
         }
         // The icon list is as tall as all the rows.
@@ -3965,6 +4718,10 @@ struct TrayLayout {
                                base.Right) /
                                   2) +
                           base.Left;
+            // Let the battery percentage use spare space on the right.
+            // The two narrower targets stay on their app icon columns.
+            if (item.element == shape.status.button)
+                left = item.column * cellWidth + base.Left;
             double down = (item.row - (usedRows - 1) / 2.0) * rowHeight;
             double slotWidth = i == items.size() - 1 ? gridWidth : 0;
             changed |= SetStackedMargin(item.element, base,
@@ -3974,7 +4731,7 @@ struct TrayLayout {
             RememberWidth(item.element, width);
         }
         trayGrid = true;
-        if (changed) {
+        if (changed || cellsChanged) {
             CountStackChange();
         }
         int& lastShape = lastGridShape;
@@ -4006,6 +4763,7 @@ struct TrayLayout {
         bool wrap = iconWidth > 0;
         bool stacked = wrap && ApplyTrayGrid(iconList, iconWidth);
         if (!stacked) {
+            systemRun.Clear();
             // The shared grid is gone, so is the icon list's part in it.
             if (trayGrid) {
                 ClearStackedButtons();
@@ -4017,7 +4775,7 @@ struct TrayLayout {
         // keep it there until the entire centered button will fit. Leave
         // the notification icon grid and Show Desktop alone.
         auto alignment = wux::VerticalAlignment::Center;
-        if (wrap && !stacked && oneRow) {
+        if (wrap && (!stacked || systemRun.width > 0) && oneRow) {
             auto root = iconList.XamlRoot();
             if (g_pendingHeightRows == 1 ||
                 (root && !RowGeometry::CenteredTrayFits(
@@ -4035,7 +4793,10 @@ struct TrayLayout {
             bool keep = child.Name() == L"ShowDesktopStack" ||
                         (wrap && child == iconList);
             if (!keep && (oneRow || (stacked && FindStackedButton(child)))) {
-                SetTraySlot(child, rowHeight, alignment);
+                SetTraySlot(child, rowHeight,
+                            stacked && FindStackedButton(child)
+                                ? wux::VerticalAlignment::Center
+                                : alignment);
             } else {
                 ClearTraySlot(child);
             }
@@ -4509,6 +5270,10 @@ struct TrayLayout {
     // too.
     void OnStackedButtonsGettingFocus(wux::FrameworkElement const& itemsRow,
                                       wux::Input::GettingFocusEventArgs const& args) {
+        if (systemRun.hover && args.InputDevice() ==
+                wux::Input::FocusInputDeviceKind::Keyboard) {
+            systemRun.hover->Restore();
+        }
         auto direction = args.Direction();
         bool fromRight = direction == wux::Input::FocusNavigationDirection::Left;
         if (!fromRight &&
@@ -4653,6 +5418,8 @@ struct TrayLayout {
                           wux::FrameworkElement const& element) {
         if (entry.trayRows != 0) {
             RestoreSaved(entry, element);
+            wrapTemplate = nullptr;
+            templateColumns = 0;
             entry.trayRows = 0;
             entry.trayItemHeight = 0;
             entry.baseWidth = 0;
@@ -4712,7 +5479,7 @@ struct TrayLayout {
         }
         MeasureTrayItemWidth(itemsControl, &shown);
         int columns = shown > 0 ? (shown + rows - 1) / rows : 1;
-        // With the other mod's buttons in the same grid, it sets the columns.
+        // Include status controls when computing the shared column count.
         double iconWidth = std::ceil(entry.baseWidth);
         std::vector<GridItem> gridItems;
         GridShape shape;
@@ -4729,26 +5496,33 @@ struct TrayLayout {
             ApplyTraySlots(element, 0);
             return;
         }
-        // Replacing the panel rebuilds every icon, so it counts as a layout change
-        // too and waits while the layout is paused.
-        if ((entry.trayRows != columns || entry.trayItemHeight != itemHeight) &&
-            (entry.trayRows == 0 || !StackingPaused())) {
-            auto itemsPanel = LoadWrapGridTemplate(
-                columns, static_cast<int>(iconWidth),
-                static_cast<int>(itemHeight));
-            if (!itemsPanel) {
-                ApplyTraySlots(element, 0);
-                return;
+        if (entry.trayRows == 0 || !StackingPaused()) {
+            const int width = static_cast<int>(iconWidth);
+            const int height = static_cast<int>(itemHeight);
+            auto update = entry.trayRows && entry.trayItemHeight == itemHeight
+                              ? SetGridColumns(itemsControl, entry.trayRows,
+                                               columns, width, height)
+                              : GridUpdate::Rebuild;
+            if (update == GridUpdate::Rebuild) {
+                auto itemsPanel = LoadWrapGridTemplate(columns, width, height);
+                if (!itemsPanel) {
+                    ApplyTraySlots(element, 0);
+                    return;
+                }
+                g_selfSetting = true;
+                itemsControl.ItemsPanel(itemsPanel);
+                g_selfSetting = false;
+                wrapTemplate = itemsPanel;
+                templateColumns = columns;
             }
-            g_selfSetting = true;
-            itemsControl.ItemsPanel(itemsPanel);
-            g_selfSetting = false;
             entry.trayRows = columns;
             entry.trayItemHeight = itemHeight;
-            CountStackChange();
-            Wh_Log(L"Tray icons in %d columns (%d icons, %d rows), icon slot"
-                   L" %.0fx%.0f",
-                   columns, shown, rows, entry.baseWidth, itemHeight);
+            if (update != GridUpdate::Unchanged) {
+                CountStackChange();
+                Wh_Log(L"Tray icons in %d columns (%d icons, %d rows), icon slot"
+                       L" %.0fx%.0f",
+                       columns, shown, rows, entry.baseWidth, itemHeight);
+            }
         }
         g_selfSetting = true;
         SetDoubleIfDifferent(element, wux::FrameworkElement::HeightProperty(),
@@ -4817,8 +5591,13 @@ void OnTrackedPropertyChanged(wux::DependencyObject const& sender,
 void TrackElement(InstanceHandle handle,
                   wux::FrameworkElement const& element,
                   ElementKind kind) {
-    if (FindTracked(handle)) {
-        return;
+    if (auto previous = FindTracked(handle)) {
+        if (previous->kind != ElementKind::TrayHost ||
+            previous->element.get() == element) {
+            return;
+        }
+        previous->dead = true;
+        g_removalsPending = true;
     }
 
     RememberCurrentThread();
@@ -5041,12 +5820,15 @@ TrackingPass::~TrackingPass() {
     g_selfSetting = previousSetting;
 }
 
-// Tray parents and the icon ItemsControl use an object address as their
-// pseudo-handle. Retire them before the address can be reused.
+// Tray parents and the icon list have address-based handles. The tray host
+// is weak too, as its diagnostics handle can be released before a Remove
+// report. Retire expired entries before a replacement uses the same address.
 void PruneExpiredTrayParents() {
     for (size_t i = 0; i < g_tracked.size(); ++i) {
         auto& entry = g_tracked[i];
-        if (!entry.dead && (entry.trayParent || entry.kind == ElementKind::TrayItems) &&
+        if (!entry.dead &&
+            (entry.trayParent || entry.kind == ElementKind::TrayItems ||
+             entry.kind == ElementKind::TrayHost) &&
             !entry.element.get()) {
             ForgetHandle(entry.handle);
         }
@@ -5108,6 +5890,14 @@ void Taskbars::Check() {
         if (entry.dead || !entry.layout) continue;
         if (entry.layout->verified) {
             auto& layout = *entry.layout;
+            if (auto face = layout.face; face && face->textDue) {
+                if (face->textDue > now) {
+                    Later(face->textDue - now);
+                } else {
+                    face->textDue = 0;
+                    if (auto e = entry.element.get(); Ready(e)) e.InvalidateArrange();
+                }
+            }
             if (layout.settleDue > now) {
                 Later(layout.settleDue - now);
             } else if (layout.settleDue) {
@@ -5230,6 +6020,7 @@ void OnElementAdded(InstanceHandle handle,
 
     std::wstring name(element.Name());
     if (name == L"NotificationAreaIcons") {
+        PruneExpiredTrayParents();
         TrackElement(handle, element, ElementKind::TrayHost);
         return;
     }
@@ -5357,8 +6148,9 @@ winrt::com_ptr<VisualTreeWatcher> GetVisualTreeWatcher() {
 // Reports arrive from inside XAML's own tree walks, and a release there would
 // re-enter the diagnostics while the tree changes. So the handles are queued
 // per thread and released from a one-shot dispatcher timer once the reports
-// stop for kDiagReleaseDelayMs. Handles of elements the mod tracks are kept
-// until the mod unloads.
+// stop for kDiagReleaseDelayMs. Windows can stop reporting removals for
+// released handles. Keep tracked handles until removal, except for the
+// weak tray host lookup in FlushDiagReleases.
 constexpr ULONGLONG kDiagReleaseDelayMs = 500;
 thread_local std::vector<InstanceHandle> g_diagReleasePending;
 thread_local std::vector<InstanceHandle> g_diagReleaseHeld;
@@ -5379,7 +6171,11 @@ void FlushDiagReleases(IXamlDiagnosticsTestHooks* testHooks, bool final) {
     std::sort(pending.begin(), pending.end());
     pending.erase(std::unique(pending.begin(), pending.end()), pending.end());
     for (InstanceHandle handle : pending) {
-        if (!final && FindTracked(handle)) {
+        // TrayHost only discovers the icon list. Its callbacks and saved
+        // properties belong to a separate TrayItems entry. Keeping the
+        // diagnostics host alive retains old panels across row changes.
+        auto tracked = final ? nullptr : FindTracked(handle);
+        if (tracked && tracked->kind != ElementKind::TrayHost) {
             if (std::find(g_diagReleaseHeld.begin(), g_diagReleaseHeld.end(),
                           handle) == g_diagReleaseHeld.end()) {
                 g_diagReleaseHeld.push_back(handle);
@@ -6854,7 +7650,8 @@ struct Margin {
     void Restore() noexcept {
         try {
             auto e = target.get();
-            if (e && e.Margin() == applied) {
+            if (e && SameThickness(e.Margin(), applied) &&
+                !IsBinding(e.ReadLocalValue(Element::MarginProperty()))) {
                 PutBackLocalValue(e, Element::MarginProperty(), original);
             }
         } catch (...) {}
@@ -6870,7 +7667,10 @@ struct Margin {
             original = saved;
             target = winrt::make_weak(e);
         }
-        return e.Margin() == applied;
+        // XAML may store a fractional thickness as floats. Exact equality
+        // mistakes that rounding for another writer and leaves an inset
+        // behind on restore. A later opening would add it a second time.
+        return SameThickness(e.Margin(), applied);
     }
     bool Needs(double bottom) const {
         return std::abs(applied.Bottom - initial.Bottom - bottom) >= 0.5;
@@ -6998,6 +7798,13 @@ void Adjust() noexcept {
             // changes from other styles. A template fighting the adjustment
             // falls back to native Search for the rest of this opening.
             if (!page.outer.Prepare(grid) || !page.inner.Prepare(spacer)) {
+                page.blocked = true;
+                return false;
+            }
+            // The supported layout has no initial bottom margins here.
+            // Don't stack our inset on a previous style or a new template.
+            if (std::abs(page.outer.initial.Bottom) > 0.01 ||
+                std::abs(page.inner.initial.Bottom) > 0.01) {
                 page.blocked = true;
                 return false;
             }

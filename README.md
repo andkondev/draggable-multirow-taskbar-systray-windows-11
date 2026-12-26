@@ -40,7 +40,9 @@ Keep it disabled when running version 2.
 - **Wrapping.** Pins and windows fill the first row before using the second.
   A tall bar with a single row of pins can be correct. Open more windows to
   see wrapping. Windows can shorten labels or switch to overflow when the
-  bar fills.
+  bar fills. The **…** menu can include the window shown beside it.
+  If a window seems to be missing, close the menu and open it again.
+  I saw this on one row with the mod enabled and with it disabled.
 - **Search.** With the full box visible, click anywhere inside the column
   below the resize strip, type a query, then press Enter, click a result or
   press Escape. The English prompt reads "Type here to search" where space
@@ -55,9 +57,26 @@ Keep it disabled when running version 2.
   line and keeps the pin. Active color follows the system accent. The
   replacement animation applies when a pinned app changes into a labeled
   running window or back.
-- **Notification area.** Ordinary icons can fill the rows. Windows keeps
-  control of its system buttons, overflow control and app-specific behavior.
-  Showing all icons leaves the saved per-app promotion choices intact.
+- **Notification area.** In 2.1, **Include system icons in the notification
+  rows** gives network, volume and battery their own spaces next to app
+  icons. Choose **Fill the rows** and use two or more rows. The controls
+  remain adjacent and keep their Windows order. Each retains its own
+  tooltip and right-click menu. One row uses the original Windows spacing.
+  Windows keeps any existing show or hide choices. When you switch off
+  **Show all notification icons** or disable the mod, Windows can record
+  icons with no saved choice as hidden. They were hidden by default.
+  For a lasting change, turn off **Show all** and drag app icons to or
+  from the overflow arrow, or use **Other system tray icons** in Settings.
+  As on the native bar, pressing Escape during an icon drag can still
+  move the icon on release. Dropping outside kept the order and click
+  targets intact, though accessibility tools could report a wider target
+  until the next drag.
+- **Optional shortcuts.** Enable **Open Wi-Fi and sound panels directly**
+  for mouse shortcuts to available networks and sound output in the
+  shared rows. Click the battery or press **Win+A** for Quick Settings.
+  A recognized Wi-Fi signal or volume icon is required. If a Windows
+  update changes the result, turn off the shortcuts. See
+  [tray controls and limits](docs/system-tray.md).
 - **Appearance.** Solid background, running lines, smooth launch, classic
   Search, Search panel placement and tray visibility can be switched
   independently. Disable solid background to keep the native translucent
@@ -72,10 +91,17 @@ Search may keep keyboard focus while hidden. If that happens, click the
 box or press **Win+S** before continuing. Text typed while the panel was
 hidden may appear when it reopens.
 
+Version 2.1 releases old notification panels when switching between one
+and several rows. It also keeps a second running mark from appearing above
+the line after a resize and fixes Search placement after changing row
+height at fractional scaling. If the editor still floats above the box
+immediately after upgrading from an affected build, save your work and
+sign out and back in once to clear the old Search layout.
+
 ### If an icon briefly disappears while resizing
 
-Windows can change the size of the icons when the bar fills up. Some
-pinned icons can disappear briefly during the switch. On the test laptop
+Windows can change icon size as the bar fills up. Most pinned images can
+disappear together for a moment during the switch. On the test laptop
 this also occurred with the mod disabled. To keep one size, open **Taskbar
 behaviors** in Windows and look for **Show smaller app icons** or **Show
 smaller taskbar buttons**. Choose **Never** for larger icons or **Always**
@@ -94,7 +120,8 @@ uses layout and window bounds. It does not read or record search queries.
 
 Tested on Windows 11 build 26300.10251 with Windhawk 1.7.3 on a single
 laptop panel. Multi-monitor support is experimental. See the
-[validation notes](docs/v2-validation.md) for hardware limits and tests.
+[2.0 validation notes](docs/v2-validation.md) for the original checks and
+[2.1 tray validation](docs/system-tray.md#validation) for this update.
 
 To return to the native taskbar, disable **Andkon Multirow Taskbar** in
 Windhawk. If the shell is unstable, exit Windhawk or use its safe mode,
