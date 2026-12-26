@@ -1,4 +1,6 @@
-# Earlier taskbar implementation
+# Version 0.1.0 (retired)
+
+> **Do not install this version.** Disable it before installing [v2](../README.md#installation). The original has known Search and compatibility issues.
 
 Drag the top edge of the Windows 11 taskbar to resize it into multiple rows.
 Taskbar buttons and ordinary notification-area icons stay in sync with the
@@ -26,7 +28,7 @@ without running several separate taskbar mods at once.
 
 This is the historical version. Keep it disabled while using the
 [version 2 implementation](../README.md). The original source is
-[available for reference](../mods/draggable-multirow-taskbar-systray-windows-11.wh.cpp).
+[available for reference](../legacy/draggable-multirow-taskbar-systray-windows-11.wh.cpp).
 
 ## Notes and limitations
 

@@ -256,7 +256,7 @@ an otherwise correct button.
   edge from the first solid row. Check the full bar again after apps have
   finished starting. Look for Explorer errors and any Windhawk alert.
   Also test turning the mod off and back on with the pointer over a status
-  control. Use [the recovery instructions](../README.md#compatibility-and-recovery)
+  control. Use [the recovery instructions](user-guide.md#compatibility-and-recovery)
   if a problem appears.
 
 ### Search fix
@@ -702,7 +702,7 @@ when adding a third row rose from 183 to 206 ms.
 - Windows can change icon size during a resize. The mod limits the
   overlap between that change and moving apps to new rows. It cannot
   keep native images visible throughout a Windows redraw. The
-  [fixed size option](../README.md#if-an-icon-briefly-disappears-while-resizing)
+  [fixed size option](user-guide.md#if-an-icon-briefly-disappears-while-resizing)
   is available if the blink is distracting. I restored the laptop's
   automatic preference after testing.
 
@@ -1388,5 +1388,5 @@ All 32 checks of hover, activation and minimization passed.
 - The results cover the measured intervals. An intermittent issue
   could still recur. After a Windows update, check the first sign-in
   and try a resize and a click on each control. Use the
-  [recovery steps](../README.md#compatibility-and-recovery) if Explorer
+  [recovery steps](user-guide.md#compatibility-and-recovery) if Explorer
   becomes unstable. A Windhawk warning alone doesn't identify a cause.

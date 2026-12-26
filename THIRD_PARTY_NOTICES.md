@@ -34,7 +34,7 @@ implementation is retained separately for reference.
 
 ## Earlier Andkon implementation
 
-The [previous source](mods/draggable-multirow-taskbar-systray-windows-11.wh.cpp)
+The [previous source](legacy/draggable-multirow-taskbar-systray-windows-11.wh.cpp)
 combines four GPL-3.0 mods by m417z. Their original references follow.
 
 ### Taskbar height and icon size

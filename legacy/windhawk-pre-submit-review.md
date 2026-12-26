@@ -1,4 +1,6 @@
-# Windhawk Pre-Submit Review
+# Archived pre-submission notes for 0.1.0
+
+> This version is retired. See the [current installation instructions](../README.md#installation).
 
 This repository is the public staging repo for the Windhawk mod:
 
@@ -7,11 +9,11 @@ This repository is the public staging repo for the Windhawk mod:
 Windhawk upstream submission should be a pull request to
 `ramensoftware/windhawk-mods` containing only this file:
 
-`mods/draggable-multirow-taskbar-systray-windows-11.wh.cpp`
+`legacy/draggable-multirow-taskbar-systray-windows-11.wh.cpp`
 
-## Current Release File
+## Historical release file
 
-- Mod file: `mods/draggable-multirow-taskbar-systray-windows-11.wh.cpp`
+- Mod file: `legacy/draggable-multirow-taskbar-systray-windows-11.wh.cpp`
 - Expected Windhawk id: `draggable-multirow-taskbar-systray-windows-11`
 - Version: `0.1.0`
 - Author: `andkon`
