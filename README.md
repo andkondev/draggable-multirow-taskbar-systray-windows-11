@@ -1,4 +1,4 @@
-# Draggable, All-in-One Multirow<br>Taskbar & Systray for Windows&nbsp;11&nbsp;<sup>v2</sup>
+# Draggable, All-in-One Multirow<br>Taskbar & Systray for Windows&nbsp;11&nbsp;(v2)
 
 The Windows 10 taskbar experience, brought back to Windows 11.
 

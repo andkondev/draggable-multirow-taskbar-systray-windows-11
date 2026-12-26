@@ -20,7 +20,7 @@ h1,h2,p{margin:0}
 h1,h2{font-weight:730;text-wrap:balance}
 h1{font-size:clamp(30px,4.6cqi,54px);letter-spacing:-.057em;line-height:1.075;margin:0 0 14px}
 em{font-style:normal;color:var(--brand)}
-h1 small{font-size:.36em;display:inline-block;vertical-align:middle;letter-spacing:-.03em;color:var(--brand);background:var(--soft);padding:.21em .4em .29em;border-radius:.34em;transform:translateY(-.15em)}
+h1 small{font-size:.72em;display:inline-block;vertical-align:.1em;line-height:1;letter-spacing:-.03em;color:var(--brand);background:var(--soft);padding:.08em .27em .14em;border-radius:.25em}
 .hero p{max-width:655px;font-size:clamp(15px,1.65cqi,18px);line-height:1.52;color:var(--sub);text-wrap:pretty}
 
 .actions{flex-direction:column;gap:12px;font-size:15px;font-weight:600}
