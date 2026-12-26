@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draggable, All-in-One Multirow Taskbar &amp; Systray for Windows 11 v2</title>
+<meta name="description" content="The Windows 10 taskbar experience, brought back to Windows 11. Compare the original taskbar with this multirow Windhawk mod.">
+<link rel="stylesheet" href="style.css">
+<meta property="og:title" content="Draggable, All-in-One Multirow Taskbar &amp; Systray for Windows 11 v2">
+<meta property="og:description" content="The Windows 10 taskbar experience, brought back to Windows 11.">
+<meta property="og:image" content="https://andkon.dev/draggable-multirow-taskbar-systray-windows-11/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<header>
+<div class="eyebrow"><svg width="15" height="15" viewBox="0 0 15 15" fill="currentColor" aria-hidden="true"><path d="M0 0h7v7H0zm8 0h7v7H8zM0 8h7v7H0zm8 0h7v7H8z"/></svg>Windhawk mod</div>
+<nav><a href="#compare">Before &amp; After</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#credits">Credits</a></nav>
+</header>
+<main id="home">
+<section class="hero">
+<div class="intro">
+<h1>Draggable, <span>All-in-One</span> <em>Multirow</em> <br>Taskbar &amp; Systray <span>for Windows 11 <small>v2</small></span></h1>
+<p>The Windows 10 taskbar experience, brought back to Windows 11.</p>
+</div>
+<div class="actions"><a class="download" href="https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/releases/download/v2.1.1/Andkon-2.1.1.zip" download="Andkon-2.1.1.zip"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg> Download v2.1.1</a><a href="#install">How to install <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></a></div>
+</section>
+<section id="compare" aria-labelledby="comparison-title">
+<div class="topline">
+<h2 id="comparison-title">Before &amp; After</h2>
+<p class="hint">Hover or tap a section to compare it.</p>
+</div>
+<figure>
+<figcaption><strong>Windows 11</strong><span>Original</span><small>17 of 21 buttons visible</small></figcaption>
+<div class="strip native"><img src="assets/screenshots/windows-11.png" alt="Native Windows 11. Search is a magnifying glass. The Documents and Pictures folders, Word, Excel, Task Manager and Calculator fit on one row alongside pinned apps and an overflow menu." draggable="false"></div>
+</figure>
+<figure>
+<figcaption><strong>Windows 11</strong><span>With mod</span><small>21 of 21 buttons visible</small></figcaption>
+<div class="strip modified"><img src="assets/screenshots/windows-11-with-mod.png" alt="Windows 11 with the mod. All nine open windows are visible, including PowerPoint, Paint and Device Manager on the second row. Search fills both rows and tray icons wrap beside the clock." draggable="false"></div>
+</figure>
+<div class="shortcuts" aria-label="Taskbar sections" role="group"></div>
+<div class="insight">
+<div class="copy" aria-live="polite" aria-atomic="true">
+<h3>All nine windows in view</h3>
+<p>PowerPoint, Paint and Device Manager are behind the three dots in Windows 11. With two rows, all three are one click away.</p>
+</div>
+<div class="samples" hidden aria-hidden="true">
+<div><span>Original</span><div class="crop"></div></div>
+<div><span>With mod</span><div class="crop"></div></div>
+</div>
+</div>
+</section>
+<section id="install">
+<h2>Install v2.1.1</h2>
+<p>One local mod for Windows 11 x64. The download includes source code and license files.</p>
+<ol>
+<li><strong>Install <a href="https://windhawk.net/" target="_blank" rel="noopener">Windhawk <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>.</strong> Disable the original version (0.1.0), Taskbar Resize and Rows Without Symbols, Taskbar Styler and any other taskbar layout mods.</li>
+<li><strong>Extract the ZIP.</strong> Create a local mod in Windhawk or edit your existing v2 copy. Replace all the editor text with the contents of <code>mods/andkon-multirow-taskbar.wh.cpp</code>. Compile, exit the editor and enable the mod. Windhawk lists this build as <strong>Andkon Multirow Taskbar</strong>.</li>
+<li><strong>Drag the top edge up.</strong> Choose one to four rows by default. You can raise the limit to ten in Windhawk. Your chosen height is saved.</li>
+</ol>
+</section>
+<section id="faq">
+<h2>Common questions</h2>
+<details><summary>How do I match the screenshots?</summary><p>Both shots show the same nine windows on one laptop at 1920 &times; 1080, with 125% scaling and automatic icon sizing. The counts include open windows and pinned shortcuts. Under Settings › Personalization › Taskbar, select Search box, left alignment and Never combine. Open enough windows to fill the first row. Windows controls the pin order, thumbnails and Search results.</p></details>
+<details><summary>What changes in the system tray?</summary><p>On two or more rows, network, sound and battery can share the grid with app icons. Windows still controls the order. Network and sound have optional shortcuts. Battery opens Quick Settings.</p></details>
+<details><summary>What should I know before installing?</summary><p>Tested on one Windows 11 laptop, build 26300.10251, with Windhawk 1.7.3. Multi-monitor support is experimental and untested in this release. Search and the clock may briefly shift at sign-in. Windows updates can change the taskbar. To go back, disable the mod in Windhawk.</p></details>
+</section>
+</main>
+<footer id="credits"><strong>By andkon · <a href="https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/blob/main/LICENSE">GPLv3</a> · <a href="https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11">Project on GitHub</a></strong><p>Shaerif used the <a href="https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/blob/main/docs/legacy-v1.md">original mod</a> as a reference for an independent rewrite. Version 2 builds on <a href="https://github.com/Shaerif/windhawk-mods/blob/706be5fcc4fd17afda78769af883a168a9d5c703/mods/taskbar-resize-rows-nosymbols.wh.cpp#L103-L119">Shaerif’s work</a>, with code and techniques from m417z and the TranslucentTB contributors. <a href="https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/blob/main/THIRD_PARTY_NOTICES.md">Full credits</a></p>
+<p class="sites">Check out my <a href="https://github.com/andkondev">GitHub</a>, <a href="https://andkon.dev/">dev site</a>, <a href="https://andkon.net/">weekly new games every Friday</a>, and <a href="https://andkon.com/">old Flash games archive</a>.</p>
+</footer>
+<script src="app.js"></script>
+</body></html>
