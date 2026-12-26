@@ -35,29 +35,36 @@ Keep it disabled when running version 2.
   four. The last height you drag to persists across sign-ins. Changing the
   Rows setting replaces the drag selection. Change the minimum and maximum
   to restrict the range. All connected taskbars share that row count.
-  At sign-in Windows can paint one solid row first. On a tall taskbar,
-  Search and the clock can briefly appear at the top before they center.
+  At sign-in you may briefly see a black strip or a single solid row.
+  On a tall taskbar, Search and the clock can appear at the top before
+  they center.
 - **Wrapping.** Pins and windows fill the first row before using the second.
   A tall bar with a single row of pins can be correct. Open more windows to
   see wrapping. Windows can shorten labels or switch to overflow when the
   bar fills. The **…** menu can include the window shown beside it.
   If a window seems to be missing, close the menu and open it again.
   I saw this on one row with the mod enabled and with it disabled.
-- **Search.** With the full box visible, click anywhere inside the column
-  below the resize strip, type a query, then press Enter, click a result or
-  press Escape. The English prompt reads "Type here to search" where space
-  permits. Compact, icon-only and hidden modes remain available. Windows can
-  automatically switch to a smaller control when space runs out.
-  If Windows has reduced the box to an icon on one row, you can type
-  and drag up. With **Fit the Windows Search panel** on, the icon stays
-  until you dismiss Search. The full column can then return. A busy bar
-  can still keep the smaller control.
+- **Search.** Choose **Search box** and left alignment in Windows. Leave
+  **Full-height rectangular Search box** and **Fit the Windows Search
+  panel above the taskbar** enabled in Windhawk. Version 2.1.1 reserves
+  the same width for the box on one to four rows, even when Windows would
+  shrink it to a magnifier. The compact, icon-only and hidden preferences
+  still work. Very narrow screens and unfamiliar layouts can keep native
+  Search.
+- **While typing.** Click the column below the resize strip and type.
+  You can drag the edge with the query open, press Enter, click a result
+  or press Escape. When Windows uses its icon layout underneath the box,
+  widening the app list can dismiss Search. In that case the mod keeps
+  the existing overflow menu until you close Search, then fills the new
+  rows. During a quick drag the results edge can lag behind the bar
+  and the text can briefly flicker. The query should still be there
+  when you finish the drag.
 - **Running apps.** Active or hovered windows have a line across the button.
   Inactive windows have a shorter line. Closing the last window removes the
   line and keeps the pin. Active color follows the system accent. The
   replacement animation applies when a pinned app changes into a labeled
   running window or back.
-- **Notification area.** In 2.1, **Include system icons in the notification
+- **Notification area.** **Include system icons in the notification
   rows** gives network, volume and battery their own spaces next to app
   icons. Choose **Fill the rows** and use two or more rows. The controls
   remain adjacent and keep their Windows order. Each retains its own
@@ -121,7 +128,9 @@ uses layout and window bounds. It does not read or record search queries.
 Tested on Windows 11 build 26300.10251 with Windhawk 1.7.3 on a single
 laptop panel. Multi-monitor support is experimental. See the
 [2.0 validation notes](docs/v2-validation.md) for the original checks and
-[2.1 tray validation](docs/system-tray.md#validation) for this update.
+[2.1 tray validation](docs/system-tray.md#validation) for the system icons.
+The [2.1.1 verification notes](docs/v2.1.1-validation.md) cover Search,
+Start, resizing and sign-in.
 
 To return to the native taskbar, disable **Andkon Multirow Taskbar** in
 Windhawk. If the shell is unstable, exit Windhawk or use its safe mode,

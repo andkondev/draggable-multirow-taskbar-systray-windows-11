@@ -54,6 +54,16 @@ public static class AndkonPrimaryTaskbar {
     private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr window, out int processId);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point { public int X, Y; }
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(Point p);
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    public static bool Hit(IntPtr window, int x, int y) {
+        var at = WindowFromPoint(new Point { X=x, Y=y });
+        return at == window || GetAncestor(at, 2) == window;
+    }
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
     public static IntPtr VisibleSearch() {
@@ -115,6 +125,11 @@ function Get-OpenSearch {
             $results = $root.FindFirst($tree::Descendants, [System.Windows.Automation.PropertyCondition]::new(
                     $ui::ClassNameProperty, 'WebView2Standalone.Controls.WebView2'))
             if ($editor -and $results -and $editor.Current.HasKeyboardFocus) {
+                $rect = $editor.Current.BoundingRectangle
+                if ($editor.Current.IsOffscreen -or $rect.IsEmpty -or
+                    ![AndkonPrimaryTaskbar]::Hit($handle, ($rect.X + $rect.Width / 2), ($rect.Y + $rect.Height / 2))) {
+                    throw 'The focused editor is off screen or its center is clipped.'
+                }
                 foreach ($item in $editor, $results) {
                     $control = $item.Current
                     $r = $control.BoundingRectangle
@@ -147,9 +162,16 @@ function Test-SearchColumn($button, $frame, $elements) {
     }
     $delta = $edit.Y + $edit.H / 2 - ($button.Y + $button.H / 2)
     $gap = $frame.Y - ($view.Y + $view.H)
-    if ([math]::Abs($delta) -gt 2 -or [math]::Abs($edit.X - $button.X) -gt 2 -or
-        [math]::Abs($edit.W - $button.W) -gt 2 -or $edit.H -gt $button.H + 1) {
-        throw "Search editor outside its column or off center by $delta pixels."
+    # The full template reports the white 220-DIP box. When the shell
+    # chooses the icon template UIA reports its entire 224-DIP slot,
+    # including the two 2-DIP gutters. Check the center in both cases.
+    $dx = $edit.X + $edit.W / 2 - ($button.X + $button.W / 2)
+    $full = [math]::Abs($edit.W - $button.W) -le 2
+    $slot = [math]::Abs($edit.W * 224 / 220 - $button.W) -le 1
+    if ([math]::Abs($delta) -gt 1 -or [math]::Abs($dx) -gt 1 -or
+        !($full -or $slot) -or $edit.H -gt $button.H + 1 -or
+        $edit.Y -lt $frame.Y - 1 -or $edit.Y + $edit.H -gt $frame.Y + $frame.H + 1) {
+        throw "Search editor outside its column. Center offset ($dx, $delta), widths $($edit.W), $($button.W)."
     }
     if ($gap -lt 0 -or $gap -gt $edit.H) { throw "Unexpected clearance above the taskbar of $gap pixels." }
     [pscustomobject]@{ EditorCenterOffset=$delta; ResultsGap=$gap }

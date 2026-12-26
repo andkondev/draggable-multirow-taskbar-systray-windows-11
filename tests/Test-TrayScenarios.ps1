@@ -118,8 +118,8 @@ try {
     $items[2].X = 340
     $items += New-Box ToggleButton SearchButton 60 900 280 180
     $items | ConvertTo-Json | Set-Content -LiteralPath $file -Encoding UTF8
-    function Assert-Search($y, $end, $focused, $reject = '') {
-        @([pscustomobject]@{ Class='RichEditBox'; Id='SearchTextBox'; X=60; Y=$y; W=280; H=40; Focus=$focused }
+    function Assert-Search($y, $end, $focused, $reject = '', $x = 60, $width = 280) {
+        @([pscustomobject]@{ Class='RichEditBox'; Id='SearchTextBox'; X=$x; Y=$y; W=$width; H=40; Focus=$focused }
           New-Box WebView2Standalone.Controls.WebView2 '' 61 60 968 ($end - 60)
         ) | ConvertTo-Json | Set-Content -LiteralPath $surface -Encoding UTF8
         try {
@@ -138,7 +138,14 @@ try {
     }
     Assert-Search 970 884 $true
     Assert-Search 971 884 $true
-    Assert-Search 799 542 $true 'off center'
+    # At 125% the 224-DIP launcher slot contains a 220-DIP editor.
+    # UIA rounds the left gutter to either two or three physical pixels.
+    Assert-Search 970 884 $true -x 62 -width 275
+    Assert-Search 970 884 $true -x 63 -width 275
+    Assert-Search 970 884 $true 'Center offset' -x 64 -width 275
+    Assert-Search 970 884 $true 'Center offset' -x 56 -width 288
+    Assert-Search 972 884 $true 'Center offset'
+    Assert-Search 799 542 $true 'Center offset'
     Assert-Search 970 912 $true 'Unexpected clearance'
     Assert-Search 970 542 $true 'Unexpected clearance'
     Assert-Search 970 884 $false 'focused Search editor'

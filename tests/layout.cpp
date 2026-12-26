@@ -18,6 +18,42 @@ static void check(bool ok, int line) {
 }
 #define CHECK(...) check((__VA_ARGS__), __LINE__)
 
+static void searchDocking() {
+    for (double scale : {1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0}) {
+        auto px = [scale](int v) { return int(std::round(v * scale)); };
+        for (int rows = 1; rows <= 4; ++rows) {
+            for (int step = 40; step <= 80; ++step) {
+                for (int start : {43, 55}) {
+                    const auto anchor = px(start) + px(2);
+                    const auto bar = px(step * rows);
+                    const auto dock = PlaceSearch(px(1536), px(864), bar,
+                                                  px(800), px(750), anchor, scale);
+                    CHECK(static_cast<bool>(dock));
+                    CHECK(dock.x + dock.left == anchor);
+                    CHECK(dock.right - dock.left == px(220));
+                    CHECK(dock.right < dock.width);
+                    CHECK(dock.y + dock.height == px(864));
+                    CHECK(dock.results == dock.height - bar);
+                    CHECK(dock.top >= dock.results + px(2));
+                    CHECK(dock.bottom < dock.height);
+                    CHECK(std::abs(dock.bottom + dock.top - 2 * dock.height + bar) <= 1);
+                }
+            }
+        }
+    }
+
+    // One row with small icons, then a four-row bar with large icons.
+    CHECK(PlaceSearch(1920, 1080, 60, 1000, 938, 57, 1.25) ==
+          SearchDock{42, 142, 1000, 938, 878, 15, 290, 887, 929});
+    CHECK(PlaceSearch(1920, 1080, 240, 1000, 938, 72, 1.25) ==
+          SearchDock{57, 142, 1000, 938, 698, 15, 290, 797, 839});
+    CHECK(!PlaceSearch(1024, 768, 60, 1000, 720, 57, 1.25));
+    CHECK(!PlaceSearch(1920, 1080, 2, 1000, 938, 57, 1.25));
+    CHECK(!PlaceSearch(1920, 1080, 60, 1000, 1100, 57, 1.25));
+    CHECK(!PlaceSearch(1920, 1080, 720, 1000, 938, 57, 1.25));
+    CHECK(!PlaceSearch(1920, 1080, 60, 1000, 938, 0, 1.25));
+}
+
 static void searchMargins() {
     struct Thickness { double Left, Top, Right, Bottom; };
     // XAML stores a 43.6-DIP inset (45-unit rows at 125%) rounded to
@@ -285,11 +321,12 @@ static void notificationArea() {
 }
 
 int main() {
+    searchDocking();
     searchMargins();
     notificationArea();
     packing();
     monitors();
     drags();
     std::cout << "PASS: row packing, monitor coordinates, auto-hide edges, drag thresholds\n"
-                 "      45,000 notification layouts, Search margins and rounding cases\n";
+                 "      45,000 notification layouts, Search docking, margins and rounding cases\n";
 }
