@@ -29,7 +29,8 @@ native editor, and integrating tray visibility. Version 2.1 places Windows'
 own status controls in the notification rows and adds optional mouse
 shortcuts for Wi-Fi and sound. Version 2.1.1 adds a full Search column
 for the small launcher template and refines Search editing, Start
-spacing and app layout during resizing and sign-in. The original
+spacing and app layout during resizing and sign-in. Version 2.1.2 improves callback cleanup and
+unloading in Explorer and SearchHost. The original
 implementation is retained separately for reference.
 
 ## Earlier Andkon implementation
