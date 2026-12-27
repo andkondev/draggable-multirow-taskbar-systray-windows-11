@@ -27,9 +27,15 @@ The Windows 10 taskbar experience, brought back to Windows 11.
 
 ![Two rows with all 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/v2.1.1/site/assets/screenshots/windows-11-with-mod.png)
 
-Drag the top edge to add or remove rows. Apps and tray icons wrap together. You can keep typing in Search while you resize.
+Drag the top edge to add or remove rows. **Multirow taskbar for Windows 11** wraps app buttons. Here the same drag also adjusts the tray rows and keeps the open Search editor centered as you type. Wi-Fi, volume and battery share the tray grid.
 
-**Before enabling** - Turn off other taskbar layout mods, including the old 0.1.0 version. Taskbar Styler, UWPSpy and TranslucentTB can conflict with this mod.
+**Before enabling** - Turn off other taskbar layout mods, including 0.1.0. Taskbar Styler, UWPSpy and TranslucentTB can conflict with this mod.
+
+**Tray icons** - All are shown by default. To refresh them, the mod briefly writes and deletes an empty value under `HKCU\Control Panel\NotifyIconSettings`. Failed cleanup can leave it behind.
+
+**Compatibility** - Tested on Windows 11 x64 with one display. ARM64 is untested. If re-enabling has no effect, save your work and sign out and back in.
+
+Based on Shaerif's Taskbar Resize and Rows Without Symbols, with code from m417z and the TranslucentTB contributors.
 
 [Settings and troubleshooting](https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/blob/main/docs/user-guide.md) | [Credits](https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/blob/main/THIRD_PARTY_NOTICES.md)
 */

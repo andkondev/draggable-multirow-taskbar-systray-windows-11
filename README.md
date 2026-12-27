@@ -29,7 +29,7 @@ Version 2.1.2 improves disabling and re-enabling the mod. The screenshots show t
 
 ## Installation
 
-Requires **Windows 11 x64** and [Windhawk](https://windhawk.net/).
+Requires **Windows 11** and [Windhawk](https://windhawk.net/). Tested on x64. ARM64 is untested.
 
 > [!IMPORTANT]
 > **Upgrading from 0.1.0?** Disable the retired version before enabling v2. Installing v2 leaves the old copy in place.

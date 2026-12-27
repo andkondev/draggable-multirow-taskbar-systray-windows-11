@@ -5,7 +5,7 @@ stay centered in their own columns. Apps wrap from left to right, with the
 notification area and clock at the end. Windows still owns the pins, window
 list, thumbnails, jump lists, keyboard navigation and Search results.
 
-**Version 2 is a local Windhawk mod for x64 Windows 11.** Use the single
+**Version 2 was tested on x64 Windows 11.** ARM64 is untested. Use the single
 [andkon-multirow-taskbar.wh.cpp file](../mods/andkon-multirow-taskbar.wh.cpp).
 The [previous implementation](legacy-v1.md) is retained for reference.
 Keep it disabled when running version 2.
@@ -72,6 +72,10 @@ Keep it disabled when running version 2.
   Windows keeps any existing show or hide choices. When you switch off
   **Show all notification icons** or disable the mod, Windows can record
   icons with no saved choice as hidden. They were hidden by default.
+  To refresh Explorer's cached icon list, the mod briefly creates and
+  deletes a uniquely named empty registry value under each affected icon
+  key in `HKCU\Control Panel\NotifyIconSettings`. If cleanup fails, the
+  empty value can remain. The mod does not overwrite saved choices.
   For a lasting change, turn off **Show all** and drag app icons to or
   from the overflow arrow, or use **Other system tray icons** in Settings.
   As on the native bar, pressing Escape during an icon drag can still
