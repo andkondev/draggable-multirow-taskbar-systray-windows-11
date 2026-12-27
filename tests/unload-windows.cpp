@@ -48,9 +48,10 @@ Watcher ExchangeVisualTreeWatcher(std::nullptr_t) {
 std::vector<Watcher> g_retiredWatchers;
 // ORDER
 
-enum class Mode { Normal, BusyGrip, BusyFill, EarlyStall, Expired, Gone, Blocked };
+enum class Mode { Normal, SettingsFill, BusyGrip, BusyFill, EarlyStall, Expired, Gone, Blocked };
 void Check(Mode mode) {
-    const bool grip = mode != Mode::BusyFill && mode != Mode::Blocked;
+    const bool grip = mode != Mode::BusyFill && mode != Mode::Blocked &&
+                      mode != Mode::SettingsFill;
     const bool tracked = mode == Mode::Normal || mode == Mode::EarlyStall;
     const bool blocked = mode == Mode::Blocked;
     auto app = GetCurrentModuleHandle();
@@ -76,7 +77,7 @@ void Check(Mode mode) {
         ready.set_value(target);
         if (blocked) {
             CHECK(WaitForSingleObject(release, 45000) == WAIT_OBJECT_0);
-        } else if (mode != Mode::Normal) {
+        } else if (mode != Mode::Normal && mode != Mode::SettingsFill) {
             Sleep(3600);
             if (mode == Mode::Gone) CHECK(DestroyWindow(target));
         }
@@ -92,7 +93,9 @@ void Check(Mode mode) {
         Wh_ModBeforeUninit();
         CHECK(!!IsWindow(target) == (mode == Mode::EarlyStall));
     }
-    if (mode == Mode::Expired) {
+    if (mode == Mode::SettingsFill) {
+        CHECK(StopBarFills());
+    } else if (mode == Mode::Expired) {
         CHECK(StopGrips(1));
         CHECK(FinishUiCallbacks(g_activeDragCallbacks, 1));
         CHECK(UnregisterGripClass());
@@ -117,6 +120,8 @@ void Run() {
     Check(Mode::Normal);
     Check(Mode::EarlyStall);
     puts("PASS tracked restore and diagnostic release in production unload order");
+    Check(Mode::SettingsFill);
+    puts("PASS settings change removed the background without unloading");
     Check(Mode::BusyGrip);
     Check(Mode::BusyFill);
     Check(Mode::Expired);
