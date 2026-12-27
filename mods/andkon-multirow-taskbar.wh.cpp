@@ -15,105 +15,23 @@
 
 // ==WindhawkModReadme==
 /*
-# Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)
+The Windows 10 taskbar experience, brought back to Windows 11.
 
-Drag the top of the taskbar up or down in whole rows. Windows keeps its own
-pinned apps, labels, app menus, Search and notification area. The chosen
-row count is saved and used on the next sign-in.
+**[See the interactive comparison and setup guide on andkon.dev](https://andkon.dev/draggable-multirow-taskbar-systray-windows-11/)**
 
-**Windows 11 with one row (17 of 21 buttons visible)**
+**Windows 11 (17 of 21 buttons visible)**
 
 ![One row with 17 of 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/v2.1.1/site/assets/screenshots/windows-11.png)
 
-**Same laptop and nine windows with two rows (21 of 21 buttons visible)**
+**With the mod (all 21 visible)**
 
 ![Two rows with all 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/v2.1.1/site/assets/screenshots/windows-11-with-mod.png)
 
-**Before your first drag**, the default settings already show all
-notification icons, add full-width running indicators and animate pinned
-apps as they open. If Windows is set to show a Search box, the mod also
-gives it a rectangular shape. You can turn these features off separately.
+Drag the top edge to add or remove rows. Apps and tray icons wrap together. You can keep typing in Search while you resize.
 
-**Use one taskbar layout mod at a time.** Disable the retired 0.1.0 mod
-and Taskbar Resize and Rows Without Symbols before enabling this one.
-This mod uses XAML Diagnostics. Running
-Windows 11 Taskbar Styler, UWPSpy, TranslucentTB or another client at the
-same time can stop this layout or the other tool from working.
+**Before enabling** - Turn off other taskbar layout mods, including the old 0.1.0 version. Taskbar Styler, UWPSpy and TranslucentTB can conflict with this mod.
 
-## How this differs from other taskbar mods
-
-**Taskbar height and icon size** sets the bar's height. **Multirow
-taskbar for Windows 11** wraps app buttons within that space. **Taskbar
-tray icon spacing and grid** sets the tray rows separately. Here one
-drag changes all three together and moves the native Search editor with
-the taskbar edge, even while you type.
-
-Shaerif's **Taskbar Resize and Rows Without Symbols** already resizes
-and wraps apps and tray icons together. This version adds a full-height
-Search box, full-width running indicators and a shared grid for app icons
-in the tray and Windows' network, volume and battery controls.
-
-## Set up
-
-- Choose **Search box**, left alignment and **Never** combine in Windows
-  taskbar settings for the classic labeled layout. Keep both Search
-  options enabled here to reserve a full-width box when space permits.
-  Windows can move apps to overflow as the bar fills.
-- Buttons fill the top row before wrapping. Open more windows to fill
-  the other rows. Start, Search and Task View stay vertically centered.
-- Drag anywhere on the top edge, including above the clock. With auto-hide,
-  reveal the bar first. The default range is one to four rows.
-- The full Search box uses the Windows editor and results. Drag the
-  taskbar edge while typing to change rows. When Windows uses its icon
-  template, apps in overflow can wait until Search closes to fill the
-  extra rows. Dismiss Search before changing its settings or the mod.
-- **Show all notification icons** covers the same purpose as **Always
-  show all taskbar tray icons**. You don't need both. Existing per-app
-  choices are preserved. To make a tray icon stay in overflow, turn this
-  option off before dragging it there, or use Windows Settings. When you
-  turn it off or disable the mod, Windows may record icons with no
-  previous choice as hidden. That was their default behavior.
-- On two or more rows, **Include system icons** places Windows' network,
-  volume and battery controls side by side in the same grid as app icons.
-  They keep their own hover areas, tooltips and right-click menus. Windows
-  controls their order. They cannot be moved into overflow individually.
-  A one-row taskbar keeps its original spacing.
-- **Open Wi-Fi and sound panels directly** is optional. With it on, a mouse
-  click can open available networks or the sound output list. Click battery
-  or press **Win+A** for Quick Settings. If an update changes what opens,
-  turn off this setting. Keyboard activation keeps its Windows behavior.
-
-## Compatibility
-
-For x64 Windows 11 with a bottom taskbar. Tested on build 26300.10251.
-Additional displays are experimental. Windows updates can change the
-controls this mod uses. Unrecognized layouts keep Windows behavior.
-The mod also loads in SearchHost.exe to fit the native Search editor.
-Turning off panel fitting stops the repositioning but does not unload
-the mod from SearchHost. The solid background uses a fixed light or dark
-gray during resizing and may differ from your accent color.
-
-When refreshing tray visibility, the mod briefly writes an empty value
-with a unique name under each affected registry key in
-`HKCU\Control Panel\NotifyIconSettings` and immediately deletes it.
-An interrupted or failed cleanup can leave the empty value behind.
-
-Disable the mod to restore the native layout. If cleanup cannot be
-confirmed, the inactive module stays loaded until the affected process
-exits. If re-enabling has no effect, save your work and sign out and back in.
-If the shell is unstable, start Windhawk in safe mode, disable this mod,
-save your work and sign out and back in.
-
-## Credits
-
-Derived from Shaerif's Taskbar Resize and Rows Without Symbols 0.1.35
-(https://github.com/Shaerif/windhawk-mods/tree/706be5fcc4fd17afda78769af883a168a9d5c703).
-Modified by andkon in December 2026. The base adapts m417z's Windows 11
-Taskbar Styler, based on ExplorerTAP from TranslucentTB, and uses techniques
-from Taskbar height and icon size. Tray visibility adapts m417z's Always
-show all taskbar tray icons 1.1. See https://github.com/m417z and
-https://github.com/TranslucentTB/TranslucentTB/tree/develop/ExplorerTAP.
-This derivative is distributed under the GNU General Public License v3.0.
+[Settings and troubleshooting](https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/blob/main/docs/user-guide.md) | [Credits](https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/blob/main/THIRD_PARTY_NOTICES.md)
 */
 // ==/WindhawkModReadme==
 
@@ -188,6 +106,17 @@ This derivative is distributed under the GNU General Public License v3.0.
   $description: Height of the drag area at the top edge, in pixels at 100% scaling.
 */
 // ==/WindhawkModSettings==
+
+/*
+Derived from Shaerif's Taskbar Resize and Rows Without Symbols 0.1.35
+(https://github.com/Shaerif/windhawk-mods/tree/706be5fcc4fd17afda78769af883a168a9d5c703).
+Modified by andkon in December 2026. The base adapts m417z's Windows 11
+Taskbar Styler, based on ExplorerTAP from TranslucentTB, and uses techniques
+from Taskbar height and icon size. Tray visibility adapts m417z's Always
+show all taskbar tray icons 1.1. See https://github.com/m417z and
+https://github.com/TranslucentTB/TranslucentTB/tree/develop/ExplorerTAP.
+This derivative is distributed under the GNU General Public License v3.0.
+*/
 
 #include <algorithm>
 #include <cmath>
