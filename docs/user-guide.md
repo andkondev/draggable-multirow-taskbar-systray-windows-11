@@ -134,12 +134,13 @@ Start, resizing and sign-in. The [2.1.2 verification notes](v2.1.2-validation.md
 cover disabling, re-enabling and recovery from delayed callbacks.
 
 To return to the native taskbar, disable **Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)** in
-Windhawk. If the shell is unstable, exit Windhawk or use its safe mode,
-disable the mod and sign out and back in. Save your work first. If a
-callback cannot be detached during a live update, the mod can retain an
-inactive copy in that process until the process exits. Restart Windows
-before trying that update again. Avoid starting a second Explorer shell
-while the old one is exiting.
+Windhawk. If the shell is unstable, start Windhawk in safe mode, disable
+the mod, save your work and sign out and back in.
+
+If a callback cannot be detached during an update, the affected process
+can keep an inactive copy of the mod loaded until it exits. If re-enabling
+has no effect, save your work and sign out and back in before retrying
+the update. Avoid starting a second Explorer shell while the old one exits.
 
 ## Source and license
 

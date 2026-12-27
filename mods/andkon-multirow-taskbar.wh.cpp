@@ -21,11 +21,11 @@ Drag the top of the taskbar up or down in whole rows. Windows keeps its own
 pinned apps, labels, app menus, Search and notification area. The chosen
 row count is saved and used on the next sign-in.
 
-**Windows 11 with one row â€” 17 of 21 buttons visible**
+**Windows 11 with one row (17 of 21 buttons visible)**
 
 ![One row with 17 of 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/v2.1.1/site/assets/screenshots/windows-11.png)
 
-**Same laptop and nine windows with two rows â€” 21 of 21 buttons visible**
+**Same laptop and nine windows with two rows (21 of 21 buttons visible)**
 
 ![Two rows with all 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/v2.1.1/site/assets/screenshots/windows-11-with-mod.png)
 
@@ -100,9 +100,9 @@ An interrupted or failed cleanup can leave the empty value behind.
 
 Disable the mod to restore the native layout. If cleanup cannot be
 confirmed, the inactive module stays loaded until the affected process
-exits. If enabling it again has no effect, sign out and back in to restart
-both Explorer and SearchHost. If the shell is unstable, start Windhawk in
-safe mode, disable this mod and restart Windows.
+exits. If re-enabling has no effect, save your work and sign out and back in.
+If the shell is unstable, start Windhawk in safe mode, disable this mod,
+save your work and sign out and back in.
 
 ## Credits
 
