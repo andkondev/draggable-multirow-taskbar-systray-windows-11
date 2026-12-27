@@ -136,6 +136,8 @@ laptop panel. Multi-monitor support is experimental. See the
 The [2.1.1 verification notes](v2.1.1-validation.md) cover Search,
 Start, resizing and sign-in. The [2.1.2 verification notes](v2.1.2-validation.md)
 cover disabling, re-enabling and recovery from delayed callbacks.
+The [2.1.3 checks](v2.1.3-validation.md) cover delayed removal of the
+resize grip and taskbar background when disabling the mod.
 
 To return to the native taskbar, disable **Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)** in
 Windhawk. If the shell is unstable, start Windhawk in safe mode, disable

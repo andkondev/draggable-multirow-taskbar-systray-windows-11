@@ -2,7 +2,7 @@
 
 The Windows 10 taskbar experience, brought back to Windows 11.
 
-**[Download v2.1.2 (ZIP)](https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/releases/download/v2.1.2/draggable-multirow-taskbar-systray-windows-11-v2.1.2.zip)** · [Mod source](mods/andkon-multirow-taskbar.wh.cpp) · [How to install](#installation)
+**[Download v2.1.3 (ZIP)](https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/releases/download/v2.1.3/draggable-multirow-taskbar-systray-windows-11-v2.1.3.zip)** · [Mod source](mods/andkon-multirow-taskbar.wh.cpp) · [How to install](#installation)
 
 ## Before & After
 
@@ -18,7 +18,7 @@ Same laptop, same nine windows. With two rows, PowerPoint, Paint and Device Mana
 
 **[Explore the interactive comparison →](https://andkon.dev/draggable-multirow-taskbar-systray-windows-11/)**
 
-Version 2.1.2 improves disabling and re-enabling the mod. The screenshots show the same layout in 2.1.1.
+Version 2.1.3 retries cleanup if Windows is busy when you disable the mod. The screenshots show the same layout in 2.1.1.
 
 ## What changes
 
@@ -52,7 +52,7 @@ At sign-in, the taskbar may briefly show a single row before reaching its saved 
 
 Disable **Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)** in Windhawk to restore the native taskbar. If re-enabling has no effect, save your work and sign out and back in. If Explorer is unstable, start Windhawk in safe mode, disable the mod, save your work and sign out and back in.
 
-[Full user guide](docs/user-guide.md) · [Testing notes](docs/v2.1.2-validation.md) · [System tray details](docs/system-tray.md)
+[Full user guide](docs/user-guide.md) · [Testing notes](docs/v2.1.3-validation.md) · [System tray details](docs/system-tray.md)
 
 </details>
 

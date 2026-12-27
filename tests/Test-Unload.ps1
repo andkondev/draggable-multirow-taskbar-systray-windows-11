@@ -1,4 +1,4 @@
-# Developer PowerShell, x64. Real message-only Windows, no taskbar or Windhawk.
+# Developer PowerShell, x64. Hidden and message-only windows, no taskbar or Windhawk.
 $ErrorActionPreference = 'Stop'
 $source = Join-Path (Split-Path $PSScriptRoot -Parent) 'mods/andkon-multirow-taskbar.wh.cpp'
 $src = [IO.File]::ReadAllText($source).Replace("`r`n", "`n")
@@ -97,6 +97,7 @@ void CheckWatcher() {
     }
     puts("PASS subscription failures, retirement, late references, 300 ownership races");
 }
+// WINDOWS
 struct Job { DWORD delay; std::atomic<int> calls{0}; };
 void WINAPI Work(void* arg) {
     auto& j = *static_cast<Job*>(arg);
@@ -116,6 +117,7 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(!retain());
     puts("PASS disposable DLL unloaded normally, emergency pin survived release and refused reinit");
     CheckWatcher();
+    RemovalTest::Run();
     std::promise<HWND> ready;
     auto handle = ready.get_future();
     HANDLE busy = CreateEvent(nullptr,FALSE,FALSE,nullptr);
@@ -183,6 +185,16 @@ $test = $test.Replace('// RETIRE',(Get-SourcePart 'void Retire() {' 'std::vector
 $test = $test.Replace('// COMPLETE',(Get-SourcePart 'void VisualTreeWatcher::FinishAdvise(' 'void VisualTreeWatcher::Disconnect()'))
 $test = $test.Replace('// FLUSH',(Get-SourcePart 'void FlushDiagReleases(IXamlDiagnosticsTestHooks* testHooks, bool final) {' 'void ArmDiagReleaseTimer('))
 $test = $test.Replace('// REPORT',(Get-SourcePart 'CallbackFrame frame(g_watcherDepth);' "    if (mutationType == Add) {`n        // Cheap filter"))
+$windows = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'unload-windows.cpp'))
+$removals = @(
+    (Get-SourcePart 'bool RunOnTrackedThreads(' 'void ApplyRowsEverywhere(bool forceRecalc = false) {'),
+    (Get-SourcePart 'bool IsOurWindow(HWND hwnd) {' 'constexpr BYTE kGripAlpha').Replace('AndkonTaskbarRowFill','Windhawk.Test.Multirow.Fill'),
+    (Get-SourcePart 'struct BarWindowRemoval {' 'void WINAPI CreateBarWindowsForCurrentThread'),
+    (Get-SourcePart 'bool StopGrips(ULONGLONG' '////////////////////////////////////////////////////////////////////////////////')
+)
+$windows = $windows.Replace('// REMOVALS',($removals -join [Environment]::NewLine))
+$windows = $windows.Replace('// ORDER',(Get-SourcePart 'void Wh_ModBeforeUninit() {' 'void Wh_ModSettingsChanged() {'))
+$test = $test.Replace('// WINDOWS',$windows)
 # Exercise the real Windows PIN flag only in a disposable child process.
 $dll = @'
 #define UNICODE
