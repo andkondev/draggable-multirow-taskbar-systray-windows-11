@@ -21,13 +21,13 @@ The Windows 10 taskbar experience, brought back to Windows 11.
 
 **Windows 11 (17 of 21 buttons visible)**
 
-![One row with 17 of 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/v2.1.1/site/assets/screenshots/windows-11.png)
+![One row with 17 of 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/f1e0d096694100aac8a319757cdbd16cd95e79a7/site/assets/screenshots/windows-11.png)
 
 **With the mod (all 21 visible)**
 
-![Two rows with all 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/v2.1.1/site/assets/screenshots/windows-11-with-mod.png)
+![Two rows with all 21 buttons visible](https://raw.githubusercontent.com/andkondev/draggable-multirow-taskbar-systray-windows-11/f1e0d096694100aac8a319757cdbd16cd95e79a7/site/assets/screenshots/windows-11-with-mod.png)
 
-Drag the top edge to add or remove rows. **Multirow taskbar for Windows 11** wraps app buttons. Here the same drag also adjusts the tray rows and keeps the open Search editor centered as you type. Wi-Fi, volume and battery share the tray grid.
+Drag the top edge to add or remove rows. **Multirow taskbar for Windows 11** wraps app buttons. Here the same drag also adjusts the tray rows. With a left-aligned Search box, the editor stays centered vertically as you type. Wi-Fi, volume and battery share the tray grid.
 
 **Before enabling** - Turn off other taskbar layout mods, including 0.1.0. Taskbar Styler, UWPSpy and TranslucentTB can conflict with this mod.
 
