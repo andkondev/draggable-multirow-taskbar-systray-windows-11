@@ -13,11 +13,11 @@ Keep it disabled when running version 2.
 ## Install or update
 
 1. Install [Windhawk](https://windhawk.net/). Turn off other taskbar layout
-   mods, including the original Andkon mod, Taskbar Resize and Rows Without
+   mods, including the retired 0.1.0 mod, Taskbar Resize and Rows Without
    Symbols and Windows 11 Taskbar Styler. Other users of the taskbar XAML
    diagnostics connection can conflict with this mod.
 2. Open Windhawk's editor for a new local mod. If you already have a local
-   copy of **Andkon Multirow Taskbar**, edit that copy instead.
+   copy of **Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)**, edit that copy instead.
 3. Replace the entire editor contents with the [version 2 source](../mods/andkon-multirow-taskbar.wh.cpp),
    compile, exit the editor and enable the mod. There is no companion service,
    startup script or second mod to install.
@@ -132,7 +132,7 @@ laptop panel. Multi-monitor support is experimental. See the
 The [2.1.1 verification notes](v2.1.1-validation.md) cover Search,
 Start, resizing and sign-in.
 
-To return to the native taskbar, disable **Andkon Multirow Taskbar** in
+To return to the native taskbar, disable **Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)** in
 Windhawk. If the shell is unstable, exit Windhawk or use its safe mode,
 disable the mod and sign out and back in. Save your work first. If a
 callback cannot be detached during a live update, the mod can retain an

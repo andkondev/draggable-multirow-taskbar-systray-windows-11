@@ -1,6 +1,6 @@
 // ==WindhawkMod==
 // @id              andkon-multirow-taskbar
-// @name            Andkon Multirow Taskbar
+// @name            Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)
 // @description     Drag the Windows 11 taskbar edge to resize rows of application buttons and notification icons.
 // @version         2.1.1
 // @author          andkon
@@ -15,7 +15,7 @@
 
 // ==WindhawkModReadme==
 /*
-# Andkon Multirow Taskbar
+# Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)
 
 Drag the top of the taskbar up or down in whole rows. Windows keeps its own
 pinned apps, labels, app menus, Search and notification area. The chosen

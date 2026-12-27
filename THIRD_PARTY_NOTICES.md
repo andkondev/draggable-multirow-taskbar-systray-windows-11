@@ -1,8 +1,8 @@
 # Third-party notices
 
-## Andkon Multirow Taskbar 2.1.1
+## Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)
 
-[Andkon Multirow Taskbar](mods/andkon-multirow-taskbar.wh.cpp) is a
+[Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)](mods/andkon-multirow-taskbar.wh.cpp) is a
 GPL-3.0 derivative. The source includes the December 2026 changes by andkon.
 The [license](LICENSE) applies to the combined mod.
 

@@ -2,7 +2,7 @@
 
 The Windows 10 taskbar experience, brought back to Windows 11.
 
-**[Download v2.1.1 (ZIP)](https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/releases/download/v2.1.1/Andkon-2.1.1.zip)** · [Mod source](mods/andkon-multirow-taskbar.wh.cpp) · [How to install](#installation)
+**[Download v2.1.1 (ZIP)](https://github.com/andkondev/draggable-multirow-taskbar-systray-windows-11/releases/download/v2.1.1/draggable-multirow-taskbar-systray-windows-11-v2.1.1.zip)** · [Mod source](mods/andkon-multirow-taskbar.wh.cpp) · [How to install](#installation)
 
 ## Before & After
 
@@ -34,7 +34,7 @@ Requires **Windows 11 x64** and [Windhawk](https://windhawk.net/).
 
 1. Turn off other taskbar layout mods, including Taskbar Resize and Rows Without Symbols and Windows 11 Taskbar Styler.
 2. Copy the entire [mod source](mods/andkon-multirow-taskbar.wh.cpp). In the ZIP, it’s the `.wh.cpp` file inside `mods`.
-3. In Windhawk, create a local mod or edit your existing v2 copy. Replace everything in the editor, compile, exit the editor and enable **Andkon Multirow Taskbar**.
+3. In Windhawk, create a local mod or edit your existing v2 copy. Replace everything in the editor, compile, exit the editor and enable **Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)**.
 4. Drag the top edge of the taskbar up to add rows. The default range is one to four rows. You can raise the limit to ten in the mod settings.
 
 To match the screenshots, open **Settings → Personalization → Taskbar**. Choose **Search box**, **Left** alignment and **Never** combine taskbar buttons.
@@ -48,7 +48,7 @@ Tested on Windows 11 build 26300.10251 with Windhawk 1.7.3 on one laptop display
 
 At sign-in, the taskbar may briefly show a single row before reaching its saved height. Search and the clock can take a moment to center. If you resize while typing, some buttons may stay in overflow until you close Search.
 
-Disable **Andkon Multirow Taskbar** in Windhawk to restore the native taskbar. If Explorer is unstable, start Windhawk in safe mode, disable the mod, save your work and sign out and back in.
+Disable **Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2)** in Windhawk to restore the native taskbar. If Explorer is unstable, start Windhawk in safe mode, disable the mod, save your work and sign out and back in.
 
 [Full user guide](docs/user-guide.md) · [Testing notes](docs/v2.1.1-validation.md) · [System tray details](docs/system-tray.md)
 

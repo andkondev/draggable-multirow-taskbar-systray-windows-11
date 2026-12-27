@@ -1,4 +1,4 @@
-# Validation for Andkon Multirow Taskbar 2.0
+# Draggable, All-in-One Multirow Taskbar & Systray for Windows 11 (v2) — 2.0 validation
 
 The reference system is an x64 Windows 11 laptop on build 26300.10251,
 Windhawk 1.7.3, bottom taskbar, left alignment, labeled buttons, 17 pins,
